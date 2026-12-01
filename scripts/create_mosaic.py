@@ -163,7 +163,16 @@ def _process_all_years(
     backoff=2,
     max_delay=480,
 )
-def _run_single_task(task) -> list[str]:
+def _run_single_task(task: AwsStacTask) -> list[str]:
+    """Run a single task, retrying on read or warp errors.
+
+    Args:
+        task: The task to run.
+
+    Returns:
+        A list of paths written to S3.
+
+    """
     result = task.run()
     # Writers may return a single path or a list of paths.
     return [result] if isinstance(result, str) else list(result)
@@ -222,7 +231,17 @@ def main(
     load_before_write: bool = True,
     fail_on_read_error: bool = True,
 ):
-    """Process a single tile of data."""
+    """Process a single tile of data.
+
+    Args:
+        row: The row of the DE Pacific tile.
+        column: The column of the DE Pacific tile.
+        version: The version of the output mosaic data.
+        datetime: As for :func:`process_id`.
+        dataset_id: As for :func:`process_id`.
+        load_before_write: As for :func:`process_id`.
+        fail_on_read_error: As for :func:`process_id`.
+    """
     configure_s3_access(cloud_defaults=True, requester_pays=True)
     boto3.setup_default_session()
     with Client():
