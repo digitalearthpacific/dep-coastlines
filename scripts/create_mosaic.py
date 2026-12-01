@@ -25,7 +25,7 @@ from dep_coastlines.common import (
     coastlineItemPath,
     coastlineLogger,
 )
-from dep_coastlines.config import MOSAIC_DATASET_ID
+from dep_coastlines.config import MOSAIC_DATASET_ID, MOSAIC_DATETIME
 from dep_coastlines.grid import buffered_grid
 from dep_coastlines.io import ProjOdcLoader
 from dep_coastlines.raster.mosaic import MosaicProcessor
@@ -38,7 +38,7 @@ from dep_coastlines.time_utils import (
 def process_id(
     task_id: tuple[int, int],
     version: str,
-    datetime: str = "1984/2024",
+    datetime: str = MOSAIC_DATETIME,
     dataset_id: str = MOSAIC_DATASET_ID,
     load_before_write: bool = True,
     fail_on_read_error: bool = True,
@@ -226,7 +226,7 @@ def main(
     row: str,
     column: str,
     version: str,
-    datetime: str = "1984/2024",
+    datetime: str = MOSAIC_DATETIME,
     dataset_id: str = MOSAIC_DATASET_ID,
     load_before_write: bool = True,
     fail_on_read_error: bool = True,

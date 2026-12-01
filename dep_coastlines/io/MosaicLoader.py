@@ -19,8 +19,8 @@ class MultiyearMosaicLoader(Loader):
 
     def __init__(
         self,
-        start_year: str,
-        end_year: str,
+        start_year: int,
+        end_year: int,
         years_per_composite: list[int] | int = [1, 3],
         version: str = MOSAIC_VERSION,
     ):

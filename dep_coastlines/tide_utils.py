@@ -8,12 +8,17 @@ from pystac import Item, ItemCollection
 from pystac_client import Client as PystacClient
 from xarray import DataArray, Dataset
 
-from dep_coastlines.config import STAC_CATALOG_URL, STAC_COLLECTIONS, TIDE_MODEL
+from dep_coastlines.config import (
+    MOSAIC_DATETIME,
+    STAC_CATALOG_URL,
+    STAC_COLLECTIONS,
+    TIDE_MODEL,
+)
 from dep_coastlines.io import ProjOdcLoader
 
 
 def tides_for_area(
-    area: GeoDataFrame, datetime: str = "1984/2024", **kwargs
+    area: GeoDataFrame, datetime: str = MOSAIC_DATETIME, **kwargs
 ) -> Dataset:
     """Calculate tides for all landsat scenes in the given area and time.
 

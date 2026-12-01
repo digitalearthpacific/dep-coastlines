@@ -26,6 +26,9 @@ so changing the area of interest means a new version."""
 
 MOSAIC_VERSION = "0.8.1"
 MOSAIC_DATASET_ID = "coastlines/interim/mosaic"
+MOSAIC_DATETIME = "1984/2025"
+"""str: The full period of mosaics, as "<first year>/<last year>". Processed
+in one run since tide filtering uses the full time series."""
 
 CLOUD_MODEL_VERSION = "0.8.1"
 CLOUD_MODEL_FILE = (
@@ -34,7 +37,11 @@ CLOUD_MODEL_FILE = (
 
 VECTOR_VERSION = "0.8.4dev4"
 VECTOR_DATASET_ID = "coastlines/interim/coastlines"
-VECTOR_DATETIME = "1999/2025"
+VECTOR_START_YEAR = 1999
+"""int: The first year of coastlines, also the base year for rates of change."""
+VECTOR_END_YEAR = 2025
+"""int: The last year of coastlines."""
+VECTOR_DATETIME = f"{VECTOR_START_YEAR}/{VECTOR_END_YEAR}"
 
 TIDE_MODEL = "FES2022_extrapolated"
 """str: The pyTMD tide model name. The extrapolated FES2022 ocean tide fills
