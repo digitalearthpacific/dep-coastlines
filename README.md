@@ -111,13 +111,20 @@ python dep_coastlines/continental.py \
   --include-tiles
 ```
 
-### `dep_coastlines/clip_tide_data.py` — Clip Tide Model Data
+### `scripts/clip_tide_data.py` — Clip Tide Model Data
 
 Clips global FES2022b tidal model files to the Pacific region, optionally
 uploads them to S3, and writes a URL listing file.
 
+The input is the global
+[FES2022b tide model from AVISO](https://www.aviso.altimetry.fr/en/data/products/auxiliary-products/global-tide-fes/release-fes22.html)
+(doi:[10.24400/527896/a01-2024.004](https://doi.org/10.24400/527896/a01-2024.004)),
+which requires an AVISO account to download. The input directory should
+contain one subdirectory per component (e.g. `ocean_tide/`, `load_tide/`),
+each holding the compressed `*.nc.xz` constituent files as distributed.
+
 ```bash
-python dep_coastlines/clip_tide_data.py \
+python scripts/clip_tide_data.py \
   /path/to/fes2022b \
   --output-dir data/raw/tidal_models/fes2022b \
   --copy-to-s3 \

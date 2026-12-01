@@ -16,10 +16,9 @@ def clip_tide_data(input_dir: Path, output_dir: Path, copy_to_s3: bool = False) 
         with lzma.open(path) as nc:
             print(path)
             src = xr.open_dataset(nc, engine="h5netcdf")
-            output = src.where(
-                (src.lat > -28) & (src.lat < 24) & (src.lon > 130) & (src.lon < 236),
-                drop=True,
-            )
+            # .sel (rather than .where) keeps each variable's original dims,
+            # so e.g. the scalar crs and 1-D bounds aren't broadcast to the grid
+            output = src.sel(lat=slice(-28, 24), lon=slice(130, 236))
             subdir = path.parent.relative_to(input_dir)
             output_filename = f"{path.with_suffix('').stem}.nc"
 
@@ -46,13 +45,20 @@ def _fix_encoding(encoding: dict) -> dict:
     return {k: v for k, v in encoding.items() if k in good_keys}
 
 
-def write_urls(url_file_path):
+# Keys containing any of these are left out of the URL list (and so out of the
+# Docker image). The pipeline only uses FES2022_extrapolated, so the
+# non-extrapolated grids (ocean_tide_20241025 in pyTMD >= 2.1.7, previously
+# ocean_tide_non_extrapolated) and the unused land mask aren't needed.
+EXCLUDED_KEY_PARTS = ("ocean_tide_20241025", "non_extrapolated", "mask_fes2022")
+
+
+def write_urls(url_file_path: Path) -> None:
     client = boto3.client("s3")
     with open(url_file_path, "w") as dst:
         for o in client.list_objects(
             Bucket=BUCKET, Prefix="dep_ls_coastlines/raw/tidal_models/fes2022b"
         )["Contents"]:
-            if not "non_extrapolated" in o["Key"]:
+            if not any(part in o["Key"] for part in EXCLUDED_KEY_PARTS):
                 dst.write(f"https://{BUCKET}.s3.us-west-2.amazonaws.com/{o['Key']}\n")
 
 
@@ -61,7 +67,7 @@ def main(
     output_dir: Path = Path("data/raw/tidal_models/fes2022b"),
     copy_to_s3: bool = True,
     write_urls_to_file: bool = True,
-    url_file_path="data/tide_data_urls.txt",
+    url_file_path: Path = Path("data/tide_data_urls.txt"),
 ):
     clip_tide_data(input_dir=input_dir, output_dir=output_dir, copy_to_s3=copy_to_s3)
     if write_urls_to_file:
