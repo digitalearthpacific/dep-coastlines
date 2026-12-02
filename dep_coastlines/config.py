@@ -24,9 +24,9 @@ GRID_VERSION = "0.9"
 follows the minor version of the product. A built version is never changed,
 so changing the area of interest means a new version."""
 
-MOSAIC_VERSION = "0.8.1"
+MOSAIC_VERSION = "0.9.0"
 MOSAIC_DATASET_ID = "coastlines/interim/mosaic"
-MOSAIC_DATETIME = "1984/2025"
+MOSAIC_DATETIME = "1999/2025"
 """str: The full period of mosaics, as "<first year>/<last year>". Processed
 in one run since tide filtering uses the full time series."""
 
@@ -42,6 +42,9 @@ VECTOR_START_YEAR = 1999
 VECTOR_END_YEAR = 2025
 """int: The last year of coastlines."""
 VECTOR_DATETIME = f"{VECTOR_START_YEAR}/{VECTOR_END_YEAR}"
+MINIMUM_VALID_OBSERVATION_FRACTION = 0.75
+"""float: The share of years a rates-of-change point needs valid
+observations for to be marked "good". Matches DEA Coastlines."""
 
 TIDE_MODEL = "FES2022_extrapolated"
 """str: The pyTMD tide model name. The extrapolated FES2022 ocean tide fills

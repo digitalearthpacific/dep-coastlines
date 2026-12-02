@@ -34,7 +34,7 @@ from odc.algo import mask_cleanup
 from xarray import DataArray, Dataset
 
 from dep_coastlines.cloud_model.predictor import ModelPredictor
-from dep_coastlines.config import CLOUD_MODEL_FILE
+from dep_coastlines.config import CLOUD_MODEL_FILE, MINIMUM_VALID_OBSERVATION_FRACTION
 from dep_coastlines.raster.cleaning import (
     define_analysis_zone,
     fill_with_nearby_dates,
@@ -218,7 +218,7 @@ class Cleaner(Processor):
 def calculate_roc_stats(
     ratesofchange: gpd.GeoDataFrame,
     initial_year: int,
-    minimum_valid_observations: int = 15,
+    minimum_valid_fraction: float = MINIMUM_VALID_OBSERVATION_FRACTION,
 ):
     """Calculate rates of change statistics.
 
@@ -228,7 +228,7 @@ def calculate_roc_stats(
     Args:
         ratesofchange: Rates of change points.
         initial_year: Passed to :func:`vector.coastlines.all_time_stats`.
-        minimum_valid_observations: The minimum number of observations
+        minimum_valid_fraction: The share of years with valid observations
             needed for valid statistics.
 
     Returns:
@@ -262,6 +262,9 @@ def calculate_roc_stats(
     ratesofchange.loc[ratesofchange.angle_std > 30, "certainty"] = (
         "high angular variability"
     )
+    # Scale the threshold to the number of years in the data
+    number_of_years = ratesofchange.columns.str.contains("dist_").sum()
+    minimum_valid_observations = int(number_of_years * minimum_valid_fraction)
     ratesofchange.loc[
         ratesofchange.valid_obs < minimum_valid_observations, "certainty"
     ] = "insufficient observations"

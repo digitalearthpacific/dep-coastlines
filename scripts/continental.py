@@ -38,15 +38,21 @@ from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import (
     BUCKET,
     HTTPS_PREFIX,
+    MINIMUM_VALID_OBSERVATION_FRACTION,
     VECTOR_DATASET_ID,
     VECTOR_DATETIME,
+    VECTOR_START_YEAR,
     VECTOR_VERSION,
 )
 
 STYLES_FILE = "dep_coastlines/styles.csv"
 
 
-def calculate_roc_stats(ratesofchange, initial_year, minimum_valid_observations=15):
+def calculate_roc_stats(
+    ratesofchange,
+    initial_year,
+    minimum_valid_fraction=MINIMUM_VALID_OBSERVATION_FRACTION,
+):
     """Recalculate rates of change statistics at continental scale.
 
     Thin wrapper around coastlines.vector.all_time_stats that avoids
@@ -66,6 +72,9 @@ def calculate_roc_stats(ratesofchange, initial_year, minimum_valid_observations=
     ratesofchange.loc[ratesofchange.angle_std > 30, "certainty"] = (
         "high angular variability"
     )
+    # Scale the threshold to the number of years in the data
+    number_of_years = ratesofchange.columns.str.contains("dist_").sum()
+    minimum_valid_observations = int(number_of_years * minimum_valid_fraction)
     ratesofchange.loc[
         ratesofchange.valid_obs < minimum_valid_observations, "certainty"
     ] = "insufficient observations"
@@ -281,8 +290,7 @@ def continental_cli(
 
         ratesofchange_gdf = calculate_roc_stats(
             ratesofchange_gdf,
-            initial_year=int(VECTOR_DATETIME[:4]),
-            minimum_valid_observations=18,
+            initial_year=VECTOR_START_YEAR,
         )
 
         shorelines_gdf = gpd.read_file(

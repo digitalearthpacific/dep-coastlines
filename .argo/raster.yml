@@ -25,13 +25,13 @@ spec:
     - name: code-file
       value: "dep_coastlines/raster.py"
     - name: version
-      value: "0.8.1"
+      value: "0.9.0"
     - name: image-tag
       value: "mosaic.0.8.1.dev3"
     - name: dataset-id
       value: "coastlines/interim/mosaic"
     - name: datetime
-      value: "1984/2025"
+      value: "1999/2025"
     - name: overwrite
       value: "False"
   templates:
