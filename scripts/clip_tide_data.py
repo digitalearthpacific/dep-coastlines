@@ -48,8 +48,14 @@ def _fix_encoding(encoding: dict) -> dict:
 # Keys containing any of these are left out of the URL list (and so out of the
 # Docker image). The pipeline only uses FES2022_extrapolated, so the
 # non-extrapolated grids (ocean_tide_20241025 in pyTMD >= 2.1.7, previously
-# ocean_tide_non_extrapolated) and the unused land mask aren't needed.
-EXCLUDED_KEY_PARTS = ("ocean_tide_20241025", "non_extrapolated", "mask_fes2022")
+# ocean_tide_non_extrapolated), the load tide grids (a separate pyTMD model)
+# and the unused land mask aren't needed.
+EXCLUDED_KEY_PARTS = (
+    "ocean_tide_20241025",
+    "non_extrapolated",
+    "load_tide",
+    "mask_fes2022",
+)
 
 
 def write_urls(url_file_path: Path) -> None:
