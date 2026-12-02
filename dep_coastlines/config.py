@@ -1,6 +1,7 @@
 """Configuration information"""
 
 import os
+from pathlib import Path
 
 BUCKET = "dep-public-staging"
 """str: The name of the output bucket used for interim data (mosaics and coastline tiles)."""
@@ -30,10 +31,17 @@ MOSAIC_DATETIME = "1999/2025"
 """str: The full period of mosaics, as "<first year>/<last year>". Processed
 in one run since tide filtering uses the full time series."""
 
-CLOUD_MODEL_VERSION = "0.8.1"
+CLOUD_MODEL_VERSION = MOSAIC_VERSION
+"""str: The version of the cloud model. It matches the mosaic version, since
+the model is trained on and applied to those mosaics."""
 CLOUD_MODEL_FILE = (
-    f"dep_coastlines/cloud_model/cloud_model_{CLOUD_MODEL_VERSION}.joblib"
+    Path(__file__).parent / "cloud_model" / f"cloud_model_{CLOUD_MODEL_VERSION}.joblib"
 )
+"""Path: The fitted cloud model. Kept in the package so it ships with the code."""
+CLOUD_MODEL_TRAINING_DATA_FILE = Path(
+    f"data/cloud_model_training_data_{CLOUD_MODEL_VERSION}.csv"
+)
+"""Path: Mosaic values at the training points, used to fit the cloud model."""
 
 VECTOR_VERSION = "0.8.4dev4"
 VECTOR_DATASET_ID = "coastlines/interim/coastlines"
