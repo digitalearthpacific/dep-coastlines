@@ -5,7 +5,6 @@ import pandas as pd
 import pytest
 from fit_model import train
 from prep_training_data import _cast_all, _split_multiyears
-from sklearn.ensemble import RandomForestClassifier
 
 import dep_coastlines.config as config
 
@@ -19,31 +18,27 @@ def saved_model():
     return train(TRAINING_DATA)
 
 
-def _forest(saved_model) -> RandomForestClassifier:
-    # SavedModel types the model loosely, so check it before calling it
-    assert isinstance(saved_model.model, RandomForestClassifier)
-    return saved_model.model
+def _predictors(saved_model) -> pd.DataFrame:
+    return saved_model.training_data.loc[:, saved_model.predictor_columns]
 
 
 def test_train_drops_unused_codes_and_missing_values(saved_model):
-    training_data = saved_model.training_data
-    assert "shift" not in training_data.code.values
-    assert training_data[saved_model.predictor_columns].notna().all().all()
+    assert "shift" not in saved_model.training_data.code.values
+    assert _predictors(saved_model).notna().to_numpy().all()
 
 
 def test_train_predicts_cloud(saved_model):
-    predictors = saved_model.training_data[saved_model.predictor_columns]
-    predictions = _forest(saved_model).predict(predictors.to_numpy())
+    predictions = saved_model.model.predict(_predictors(saved_model).to_numpy())
     assert saved_model.response_column == "cloud"
     assert set(predictions) == {0, 1}
 
 
 def test_train_is_repeatable(saved_model):
-    predictors = saved_model.training_data[saved_model.predictor_columns].to_numpy()
+    predictors = _predictors(saved_model).to_numpy()
     again = train(TRAINING_DATA)
     np.testing.assert_array_equal(
-        _forest(saved_model).predict_proba(predictors),
-        _forest(again).predict_proba(predictors),
+        saved_model.model.predict_proba(predictors),
+        again.model.predict_proba(predictors),
     )
 
 

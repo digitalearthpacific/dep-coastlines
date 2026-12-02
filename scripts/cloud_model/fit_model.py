@@ -16,13 +16,12 @@ def main() -> None:
     dump(output, CLOUD_MODEL_FILE)
 
 
-def train(training_data_file: Path | str, random_state: int = 0) -> SavedModel:
+def train(training_data_file: Path | str) -> SavedModel:
     """Train a model separating cloud and noise from clear pixels.
 
     Args:
         training_data_file: A CSV of mosaic values at training points, as
             written by `prep_training_data.py`.
-        random_state: Seed for the random forest, so results can be repeated.
 
     Returns:
         The fitted model, with the data and settings used to train it.
@@ -71,7 +70,8 @@ def train(training_data_file: Path | str, random_state: int = 0) -> SavedModel:
     response_column = "cloud"
     y = training_data[response_column].to_numpy()
 
-    m = RandomForestClassifier(random_state=random_state)
+    # A fixed seed so the same training data always gives the same model
+    m = RandomForestClassifier(random_state=0)
     full_model = m.fit(X, y)
     return SavedModel(
         model=full_model,

@@ -85,7 +85,7 @@ def _pull_data_for_datetime(
     df: gpd.GeoDataFrame,
     mosaic_dataset_id: str = MOSAIC_DATASET_ID,
     mosaic_version: str = MOSAIC_VERSION,
-) -> gpd.GeoDataFrame:
+) -> pd.DataFrame:
     """Extract mosaic values for points at a single time.
 
     Args:
@@ -104,20 +104,16 @@ def _pull_data_for_datetime(
     loader = MosaicLoader(itempath=itempath)
 
     def _pull_data_for_cell(group: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+        time, column, row = df.time.iloc[0], group.column.iloc[0], group.row.iloc[0]
         ds = loader.load(group.set_index(["column", "row"]))
         if ds is None:
             raise FileNotFoundError(
-                f"No mosaic for {df.time.iloc[0]} at column {group.column.iloc[0]}, "
-                f"row {group.row.iloc[0]}"
+                f"No mosaic for {time} at column {column}, row {row}"
             )
-        print(f"{df.time.iloc[0]}|{group.column.iloc[0]}|{group.row.iloc[0]}")
+        print(f"{time}|{column}|{row}")
         return add_image_values(group, ds)
 
-    # apply keeps the GeoDataFrame at runtime, but pyright types its result
-    # as a plain DataFrame
-    return cast(
-        gpd.GeoDataFrame, df.groupby(["column", "row"]).apply(_pull_data_for_cell)
-    )
+    return df.groupby(["column", "row"]).apply(_pull_data_for_cell)
 
 
 def add_image_values(pts: gpd.GeoDataFrame, image: xr.Dataset) -> gpd.GeoDataFrame:
