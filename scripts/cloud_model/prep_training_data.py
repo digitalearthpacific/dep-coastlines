@@ -1,21 +1,26 @@
 """Prepares the training data for the cloud model."""
 
+from typing import cast
+
 import geopandas as gpd
 import pandas as pd
 import xarray as xr
 
 from dep_coastlines.common import coastlineItemPath
-from dep_coastlines.config import MOSAIC_DATASET_ID, MOSAIC_VERSION
+from dep_coastlines.config import (
+    CLOUD_MODEL_TRAINING_DATA_FILE,
+    MOSAIC_DATASET_ID,
+    MOSAIC_VERSION,
+)
 from dep_coastlines.io import MosaicLoader
 
-TRAINING_DATA_FILE = f"data/cloud_model_training_data_{MOSAIC_VERSION}.csv"
 
-
-def main():
+def main() -> None:
+    """Extract mosaic values at the training points and save them to a CSV."""
     input_file = f"data/cloud_model_training_points.gpkg"
     training_points = gpd.read_file(input_file)
     data = load_point_values(training_points)
-    data.reset_index(drop=True).to_csv(TRAINING_DATA_FILE)
+    data.reset_index(drop=True).to_csv(CLOUD_MODEL_TRAINING_DATA_FILE)
 
 
 def load_point_values(points: gpd.GeoDataFrame) -> pd.DataFrame:
@@ -43,7 +48,16 @@ def load_point_values(points: gpd.GeoDataFrame) -> pd.DataFrame:
 def _split_multiyears(
     df: pd.DataFrame, time_column: str = "time", splitter: str = ","
 ) -> pd.DataFrame:
-    """Splits a list of years and/or year ranges into multiple rows."""
+    """Split a list of years and/or year ranges into multiple rows.
+
+    Args:
+        df: The input data.
+        time_column: The column containing the years.
+        splitter: The character separating the entries.
+
+    Returns:
+        The input data with one row per entry.
+    """
     # Some columns were entered as comma separated values, e.g. 1997,1999/2001
     df[time_column] = df[time_column].str.split(splitter)
     df = df.explode(time_column)
@@ -51,8 +65,16 @@ def _split_multiyears(
     return df
 
 
-def _cast_all(df, time_column="time"):
-    """Convert a value of "all" to "2020/2022"."""
+def _cast_all(df: pd.DataFrame, time_column: str = "time") -> pd.DataFrame:
+    """Convert a value of "all" to "2020/2022".
+
+    Args:
+        df: The input data.
+        time_column: The column containing the years.
+
+    Returns:
+        The input data, changed in place.
+    """
     # Some time values were entered as "all", could be _all_ possible years,
     # for now just make it the biggest mosaic
     df.loc[df[time_column] == "all", time_column] = "2020/2022"
@@ -60,11 +82,20 @@ def _cast_all(df, time_column="time"):
 
 
 def _pull_data_for_datetime(
-    df: pd.DataFrame,
+    df: gpd.GeoDataFrame,
     mosaic_dataset_id: str = MOSAIC_DATASET_ID,
     mosaic_version: str = MOSAIC_VERSION,
 ) -> pd.DataFrame:
-    """Extract dataset values for a points at a single time."""
+    """Extract mosaic values for points at a single time.
+
+    Args:
+        df: Points sharing a single value in the "time" column.
+        mosaic_dataset_id: The dataset id of the mosaics.
+        mosaic_version: The version of the mosaics.
+
+    Returns:
+        The points with a column added for each mosaic band.
+    """
     itempath = coastlineItemPath(
         dataset_id=mosaic_dataset_id,
         version=mosaic_version,
@@ -72,16 +103,29 @@ def _pull_data_for_datetime(
     )
     loader = MosaicLoader(itempath=itempath)
 
-    def _pull_data_for_cell(group):
+    def _pull_data_for_cell(group: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+        time, column, row = df.time.iloc[0], group.column.iloc[0], group.row.iloc[0]
         ds = loader.load(group.set_index(["column", "row"]))
-        print(f"{df.time.iloc[0]}|{group.column.iloc[0]}|{group.row.iloc[0]}")
+        if ds is None:
+            raise FileNotFoundError(
+                f"No mosaic for {time} at column {column}, row {row}"
+            )
+        print(f"{time}|{column}|{row}")
         return add_image_values(group, ds)
 
     return df.groupby(["column", "row"]).apply(_pull_data_for_cell)
 
 
 def add_image_values(pts: gpd.GeoDataFrame, image: xr.Dataset) -> gpd.GeoDataFrame:
-    """Add the values of the image at each point location to the input GeoDataFrame"""
+    """Add the values of the image at each point location to the points.
+
+    Args:
+        pts: The points.
+        image: The image to read values from.
+
+    Returns:
+        The points, in EPSG:4326, with a column added for each image band.
+    """
     pts_proj = pts.to_crs(image.rio.crs)
     # a DataArray with x & y coords
     pts_da = pts_proj.assign(x=pts_proj.geometry.x, y=pts_proj.geometry.y).to_xarray()
@@ -90,9 +134,17 @@ def add_image_values(pts: gpd.GeoDataFrame, image: xr.Dataset) -> gpd.GeoDataFra
     # I subset by .keys() or otherwise the coords get passed as columns, which
     # can wreak havoc since there is sometimes a time coord which clashes with the
     # point columns.
-    pt_values_i = (
-        image.sel(pts_da[["x", "y"]], method="nearest").squeeze().compute().to_pandas()
-    )[image.keys()]
+    # Selecting bands by name always gives a DataFrame or Series here, but
+    # pyright can't tell from to_pandas()
+    pt_values_i = cast(
+        pd.DataFrame | pd.Series,
+        (
+            image.sel(pts_da[["x", "y"]], method="nearest")
+            .squeeze()
+            .compute()
+            .to_pandas()
+        )[image.keys()],
+    )
 
     if isinstance(pt_values_i, pd.Series):
         pt_values_i = pt_values_i.to_frame().transpose()

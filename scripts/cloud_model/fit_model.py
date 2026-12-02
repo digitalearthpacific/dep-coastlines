@@ -1,20 +1,31 @@
 """Train the cloud model."""
 
+from pathlib import Path
+
 import pandas as pd
 from joblib import dump
 from sklearn.ensemble import RandomForestClassifier
-from src.cloud_model.prep_training_data import TRAINING_DATA_FILE
 
 from dep_coastlines.cloud_model import SavedModel
-from dep_coastlines.config import CLOUD_MODEL_FILE
+from dep_coastlines.config import CLOUD_MODEL_FILE, CLOUD_MODEL_TRAINING_DATA_FILE
 
 
-def main():
-    output = train(TRAINING_DATA_FILE)
+def main() -> None:
+    """Train the cloud model and save it to the package."""
+    output = train(CLOUD_MODEL_TRAINING_DATA_FILE)
     dump(output, CLOUD_MODEL_FILE)
 
 
-def train(training_data):
+def train(training_data_file: Path | str) -> SavedModel:
+    """Train a model separating cloud and noise from clear pixels.
+
+    Args:
+        training_data_file: A CSV of mosaic values at training points, as
+            written by `prep_training_data.py`.
+
+    Returns:
+        The fitted model, with the data and settings used to train it.
+    """
     codes = pd.DataFrame.from_records(
         [
             ("land", 1, 1, 0, 1, "#064a00"),
@@ -33,7 +44,7 @@ def train(training_data):
     )
 
     removes = ["shift"]
-    training_data = pd.read_csv(training_data).query("code not in @removes")
+    training_data = pd.read_csv(training_data_file).query("code not in @removes")
 
     training_data = training_data.join(codes.set_index("code"), on="code")
     training_columns = [
@@ -59,7 +70,8 @@ def train(training_data):
     response_column = "cloud"
     y = training_data[response_column].to_numpy()
 
-    m = RandomForestClassifier()
+    # A fixed seed so the same training data always gives the same model
+    m = RandomForestClassifier(random_state=0)
     full_model = m.fit(X, y)
     return SavedModel(
         model=full_model,
