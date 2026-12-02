@@ -14,7 +14,6 @@ from typing import Tuple
 import geohash
 import geopandas as gpd
 from coastlines.vector import (
-    all_time_stats,
     annual_movements,
     calculate_regressions,
     certainty_masking,
@@ -34,7 +33,7 @@ from odc.algo import mask_cleanup
 from xarray import DataArray, Dataset
 
 from dep_coastlines.cloud_model.predictor import ModelPredictor
-from dep_coastlines.config import CLOUD_MODEL_FILE, MINIMUM_VALID_OBSERVATION_FRACTION
+from dep_coastlines.config import CLOUD_MODEL_FILE
 from dep_coastlines.raster.cleaning import (
     define_analysis_zone,
     fill_with_nearby_dates,
@@ -52,21 +51,17 @@ class Cleaner(Processor):
     def __init__(
         self,
         water_index: str = "twndwi",
-        initial_year: int = 1999,
         model_file: Path | str | None = CLOUD_MODEL_FILE,
     ):
         """Initialize a :class:`Processor` to clean mosaics and derive coastlines.
 
         Args:
             water_index: The name of the water index variable to use.
-            initial_year: Passed to :func:`all_time_stats`, used to calculate
-                `nsm` variable in rates of change calculates.
             model_file: An optional file containing a :class:`BaseEstimator`
                 object, used to perform cloud masking on the annual mosaics.
         """
         super().__init__()
         self.water_index_name = water_index
-        self.initial_year = initial_year  # for points
         self.model = (
             ModelPredictor(load(model_file)) if model_file is not None else None
         )
@@ -201,7 +196,6 @@ class Cleaner(Processor):
             contours=coastlines,
             water_index=output[self.water_index_name],
             water_index_name=self.water_index_name,
-            initial_year=self.initial_year,
         )
 
         coastlines, roc_points = add_attributes(coastlines, roc_points)
@@ -215,67 +209,10 @@ class Cleaner(Processor):
         )
 
 
-def calculate_roc_stats(
-    ratesofchange: gpd.GeoDataFrame,
-    initial_year: int,
-    minimum_valid_fraction: float = MINIMUM_VALID_OBSERVATION_FRACTION,
-):
-    """Calculate rates of change statistics.
-
-    This is a wrapper around :func:`coastlines.vector.all_time_stats` that
-    also calculates certainty.
-
-    Args:
-        ratesofchange: Rates of change points.
-        initial_year: Passed to :func:`vector.coastlines.all_time_stats`.
-        minimum_valid_fraction: The share of years with valid observations
-            needed for valid statistics.
-
-    Returns:
-        The rates of change points with additional columns "valid_obs",
-        "valid_span", "sce", "nsm", "max_year", "min_year", and "certainty".
-    """
-    stats_list = ["valid_obs", "valid_span", "sce", "nsm", "max_year", "min_year"]
-    ratesofchange[stats_list] = ratesofchange.apply(
-        lambda x: all_time_stats(x, initial_year=initial_year), axis=1
-    )
-
-    # Initialize certainty column.
-    ratesofchange["certainty"] = "good"
-    # for now, leaving out "offshore_islands" category, as most of the study
-    # area would be in there. However, consider (if available) breakdowns
-    # like "atolls", "volcanic", etc
-
-    # These would need to be mapped.
-    # ratesofchange_gdf.loc[
-    #    rocky_shoreline_flag(ratesofchange_gdf, geomorphology_gdf), "certainty"
-    # ] = "likely rocky coastline"
-
-    # Other things to consider:
-    # tidal flats
-    # reefs
-
-    ratesofchange.loc[ratesofchange.rate_time.abs() > 200, "certainty"] = (
-        "extreme value (> 200 m)"
-    )
-
-    ratesofchange.loc[ratesofchange.angle_std > 30, "certainty"] = (
-        "high angular variability"
-    )
-    # Scale the threshold to the number of years in the data
-    number_of_years = ratesofchange.columns.str.contains("dist_").sum()
-    minimum_valid_observations = int(number_of_years * minimum_valid_fraction)
-    ratesofchange.loc[
-        ratesofchange.valid_obs < minimum_valid_observations, "certainty"
-    ] = "insufficient observations"
-    return ratesofchange
-
-
 def calculate_rates_of_change(
     contours: gpd.GeoDataFrame,
     water_index: DataArray,
     water_index_name: str,
-    initial_year: int,
 ) -> gpd.GeoDataFrame:
     """Calculate rates of change points for the given contours.
 
@@ -287,7 +224,6 @@ def calculate_rates_of_change(
         water_index: The water index used to derive coastlines. This is used
             to determine directionality of rates of change points.
         water_index_name: The name of the water index.
-        initial_year:
 
     Returns:
         Rates of change points.
@@ -309,8 +245,9 @@ def calculate_rates_of_change(
             water_index_name,
             max_valid_dist=5000,
         )
+    # Summary statistics and certainty are calculated after the continental
+    # merge, in scripts/continental.py
     points_gdf = calculate_regressions(points_gdf)
-    points_gdf = calculate_roc_stats(points_gdf, initial_year)
 
     # Generate a geohash UID for each point and set as index
     uids = (

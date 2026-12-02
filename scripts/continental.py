@@ -29,7 +29,12 @@ import geohash as gh
 import geopandas as gpd
 import pandas as pd
 from coastlines.utils import configure_logging
-from coastlines.vector import change_regress, points_on_line, vector_schema
+from coastlines.vector import (
+    all_time_stats,
+    change_regress,
+    points_on_line,
+    vector_schema,
+)
 from dep_tools.utils import shift_negative_longitudes
 from s3fs import S3FileSystem
 from shapely.geometry.point import Point
@@ -53,14 +58,11 @@ def calculate_roc_stats(
     initial_year,
     minimum_valid_fraction=MINIMUM_VALID_OBSERVATION_FRACTION,
 ):
-    """Recalculate rates of change statistics at continental scale.
+    """Calculate rates of change statistics and certainty for merged points.
 
-    Thin wrapper around coastlines.vector.all_time_stats that avoids
-    importing dep_coastlines.vector (which pulls in heavy C extensions
-    that cause segfaults in long-running processes).
+    This is done here rather than for each tile, so that every point is
+    judged against the full set of years.
     """
-    from coastlines.vector import all_time_stats
-
     stats_list = ["valid_obs", "valid_span", "sce", "nsm", "max_year", "min_year"]
     ratesofchange[stats_list] = ratesofchange.apply(
         lambda x: all_time_stats(x, initial_year=initial_year), axis=1

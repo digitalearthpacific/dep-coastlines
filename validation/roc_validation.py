@@ -46,7 +46,6 @@ def compare_roc(validation_contours):
         validation_shorelines,
         water_index=water_for_contours.twndwi,
         water_index_name="twndwi",
-        initial_year=2017,
     ).reset_index()
 
     val_points_gdf = annual_movements(

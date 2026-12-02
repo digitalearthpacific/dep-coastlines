@@ -66,8 +66,7 @@ def process_id(
         task_id: The DE Pacific tile id, as (column, row).
         dataset_id: The dataset identifier for the output.
         version: The version of the output coastlines data.
-        start_year: The first year of coastlines. Also the base year for
-            rates-of-change statistics.
+        start_year: The first year of coastlines.
         end_year: The last year of coastlines.
         water_index: The name of the water index used to trace coastlines.
     """
@@ -79,10 +78,7 @@ def process_id(
         end_year=end_year,
         version=MOSAIC_VERSION,
     )
-    processor = Cleaner(
-        water_index=water_index,
-        initial_year=start_year,
-    )
+    processor = Cleaner(water_index=water_index)
     writer = CoastlineWriter(
         namer,
         extra_attrs=dict(dep_version=version),
