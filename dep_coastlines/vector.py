@@ -14,6 +14,7 @@ from typing import Tuple
 import geohash
 import geopandas as gpd
 from coastlines.vector import (
+    all_time_stats,
     annual_movements,
     calculate_regressions,
     certainty_masking,
@@ -30,10 +31,14 @@ from geopandas import GeoDataFrame
 from joblib import load
 from numpy import isfinite
 from odc.algo import mask_cleanup
+from pandas import DataFrame
 from xarray import DataArray, Dataset
 
 from dep_coastlines.cloud_model.predictor import ModelPredictor
-from dep_coastlines.config import CLOUD_MODEL_FILE
+from dep_coastlines.config import (
+    CLOUD_MODEL_FILE,
+    MINIMUM_VALID_OBSERVATION_FRACTION,
+)
 from dep_coastlines.raster.cleaning import (
     define_analysis_zone,
     fill_with_nearby_dates,
@@ -246,7 +251,7 @@ def calculate_rates_of_change(
             max_valid_dist=5000,
         )
     # Summary statistics and certainty are calculated after the continental
-    # merge, in scripts/continental.py
+    # merge, see calculate_roc_stats
     points_gdf = calculate_regressions(points_gdf)
 
     # Generate a geohash UID for each point and set as index
@@ -260,6 +265,48 @@ def calculate_rates_of_change(
     contours = contours.reset_index()
     contours.year = contours.year.astype(int)
     return points_gdf
+
+
+def calculate_roc_stats(
+    ratesofchange: DataFrame,
+    initial_year: int,
+    minimum_valid_fraction: float = MINIMUM_VALID_OBSERVATION_FRACTION,
+) -> DataFrame:
+    """Calculate rates of change statistics and certainty.
+
+    The continental merge runs this on all points at once, so that every
+    point is judged against the full set of years. It can also be run on
+    any rates of change points, e.g. for validation.
+
+    Args:
+        ratesofchange: Rates of change points, as from
+            :func:`calculate_rates_of_change`.
+        initial_year: The first year of data, used as the base year for
+            net shoreline movement.
+        minimum_valid_fraction: The share of years a point needs valid
+            observations for to be marked "good".
+
+    Returns:
+        The points with statistics and a "certainty" column added.
+    """
+    stats_list = ["valid_obs", "valid_span", "sce", "nsm", "max_year", "min_year"]
+    ratesofchange[stats_list] = ratesofchange.apply(
+        lambda x: all_time_stats(x, initial_year=initial_year), axis=1
+    )
+    ratesofchange["certainty"] = "good"
+    ratesofchange.loc[ratesofchange.rate_time.abs() > 200, "certainty"] = (
+        "extreme value (> 200 m)"
+    )
+    ratesofchange.loc[ratesofchange.angle_std > 30, "certainty"] = (
+        "high angular variability"
+    )
+    # Scale the threshold to the number of years in the data
+    number_of_years = ratesofchange.columns.str.contains("dist_").sum()
+    minimum_valid_observations = int(number_of_years * minimum_valid_fraction)
+    ratesofchange.loc[
+        ratesofchange.valid_obs < minimum_valid_observations, "certainty"
+    ] = "insufficient observations"
+    return ratesofchange
 
 
 def add_attributes(

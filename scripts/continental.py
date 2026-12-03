@@ -30,7 +30,6 @@ import geopandas as gpd
 import pandas as pd
 from coastlines.utils import configure_logging
 from coastlines.vector import (
-    all_time_stats,
     change_regress,
     points_on_line,
     vector_schema,
@@ -43,44 +42,14 @@ from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import (
     BUCKET,
     HTTPS_PREFIX,
-    MINIMUM_VALID_OBSERVATION_FRACTION,
     VECTOR_DATASET_ID,
     VECTOR_DATETIME,
     VECTOR_START_YEAR,
     VECTOR_VERSION,
 )
+from dep_coastlines.vector import calculate_roc_stats
 
 STYLES_FILE = "dep_coastlines/styles.csv"
-
-
-def calculate_roc_stats(
-    ratesofchange,
-    initial_year,
-    minimum_valid_fraction=MINIMUM_VALID_OBSERVATION_FRACTION,
-):
-    """Calculate rates of change statistics and certainty for merged points.
-
-    This is done here rather than for each tile, so that every point is
-    judged against the full set of years.
-    """
-    stats_list = ["valid_obs", "valid_span", "sce", "nsm", "max_year", "min_year"]
-    ratesofchange[stats_list] = ratesofchange.apply(
-        lambda x: all_time_stats(x, initial_year=initial_year), axis=1
-    )
-    ratesofchange["certainty"] = "good"
-    ratesofchange.loc[ratesofchange.rate_time.abs() > 200, "certainty"] = (
-        "extreme value (> 200 m)"
-    )
-    ratesofchange.loc[ratesofchange.angle_std > 30, "certainty"] = (
-        "high angular variability"
-    )
-    # Scale the threshold to the number of years in the data
-    number_of_years = ratesofchange.columns.str.contains("dist_").sum()
-    minimum_valid_observations = int(number_of_years * minimum_valid_fraction)
-    ratesofchange.loc[
-        ratesofchange.valid_obs < minimum_valid_observations, "certainty"
-    ] = "insufficient observations"
-    return ratesofchange
 
 
 def wms_fields(gdf):
