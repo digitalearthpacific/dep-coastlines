@@ -240,7 +240,10 @@ def calculate_rates_of_change(
         Rates of change points.
 
     """
+    # annual_movements selects the baseline year as an int
     water_index["year"] = water_index.year.astype(int)
+    # Years are strings from Cleaner, but ints when read from a GeoPackage
+    # (e.g. in validation). The baseline year lookup needs strings.
     contours.year = contours.year.astype(str)
     contours = contours.set_index("year")  # pyright: ignore[reportAssignmentType]
 

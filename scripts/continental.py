@@ -46,6 +46,7 @@ from dep_coastlines.config import (
     HTTPS_PREFIX,
     VECTOR_DATASET_ID,
     VECTOR_DATETIME,
+    VECTOR_END_YEAR,
     VECTOR_START_YEAR,
     VECTOR_VERSION,
 )
@@ -136,7 +137,7 @@ def wms_fields(gdf):
 @click.option(
     "--baseline-year",
     type=int,
-    default=2024,
+    default=VECTOR_END_YEAR,
     help="The annual shoreline used to generate the hotspot "
     "summary points. This is typically the most recent "
     "annual shoreline in the dataset.",
@@ -190,32 +191,24 @@ def continental_cli(
                 time=VECTOR_DATETIME,
             )
             fs = S3FileSystem(anon=False)
-            shoreline_paths = " ".join(
-                [
+
+            def vsicurl_paths(suffix):
+                """Find all tile GeoPackages ending in `suffix` as GDAL paths."""
+                # glob gives a list of paths unless detail=True
+                paths = cast(
+                    list[str],
+                    fs.glob(
+                        f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}{suffix}"
+                    ),
+                )
+                return " ".join(
                     f"'/vsicurl?max_retry=3&url={HTTPS_PREFIX}/{path.split('/',1)[1]}'"
-                    # glob gives a list of paths unless detail=True
-                    for path in cast(
-                        list[str],
-                        fs.glob(
-                            f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}.gpkg"
-                        ),
-                    )
+                    for path in paths
                     if path.endswith("gpkg")
-                ]
-            )
-            ratesofchange_paths = " ".join(
-                [
-                    f"'/vsicurl?max_retry=3&url={HTTPS_PREFIX}/{path.split('/',1)[1]}'"
-                    # glob gives a list of paths unless detail=True
-                    for path in cast(
-                        list[str],
-                        fs.glob(
-                            f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}_roc.gpkg"
-                        ),
-                    )
-                    if path.endswith("gpkg")
-                ]
-            )
+                )
+
+            shoreline_paths = vsicurl_paths(".gpkg")
+            ratesofchange_paths = vsicurl_paths("_roc.gpkg")
             return shoreline_paths, ratesofchange_paths
 
         # Setup input and output file paths
