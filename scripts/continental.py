@@ -22,6 +22,7 @@
 import os
 import sys
 from pathlib import Path
+from typing import cast
 
 import click
 import fiona
@@ -29,8 +30,13 @@ import geohash as gh
 import geopandas as gpd
 import pandas as pd
 from coastlines.utils import configure_logging
-from coastlines.vector import change_regress, points_on_line, vector_schema
+from coastlines.vector import (
+    change_regress,
+    points_on_line,
+    vector_schema,
+)
 from dep_tools.utils import shift_negative_longitudes
+from pyogrio.errors import DataSourceError
 from s3fs import S3FileSystem
 from shapely.geometry.point import Point
 
@@ -38,47 +44,15 @@ from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import (
     BUCKET,
     HTTPS_PREFIX,
-    MINIMUM_VALID_OBSERVATION_FRACTION,
     VECTOR_DATASET_ID,
     VECTOR_DATETIME,
+    VECTOR_END_YEAR,
     VECTOR_START_YEAR,
     VECTOR_VERSION,
 )
+from dep_coastlines.vector import calculate_roc_stats
 
 STYLES_FILE = "dep_coastlines/styles.csv"
-
-
-def calculate_roc_stats(
-    ratesofchange,
-    initial_year,
-    minimum_valid_fraction=MINIMUM_VALID_OBSERVATION_FRACTION,
-):
-    """Recalculate rates of change statistics at continental scale.
-
-    Thin wrapper around coastlines.vector.all_time_stats that avoids
-    importing dep_coastlines.vector (which pulls in heavy C extensions
-    that cause segfaults in long-running processes).
-    """
-    from coastlines.vector import all_time_stats
-
-    stats_list = ["valid_obs", "valid_span", "sce", "nsm", "max_year", "min_year"]
-    ratesofchange[stats_list] = ratesofchange.apply(
-        lambda x: all_time_stats(x, initial_year=initial_year), axis=1
-    )
-    ratesofchange["certainty"] = "good"
-    ratesofchange.loc[ratesofchange.rate_time.abs() > 200, "certainty"] = (
-        "extreme value (> 200 m)"
-    )
-    ratesofchange.loc[ratesofchange.angle_std > 30, "certainty"] = (
-        "high angular variability"
-    )
-    # Scale the threshold to the number of years in the data
-    number_of_years = ratesofchange.columns.str.contains("dist_").sum()
-    minimum_valid_observations = int(number_of_years * minimum_valid_fraction)
-    ratesofchange.loc[
-        ratesofchange.valid_obs < minimum_valid_observations, "certainty"
-    ] = "insufficient observations"
-    return ratesofchange
 
 
 def wms_fields(gdf):
@@ -163,7 +137,7 @@ def wms_fields(gdf):
 @click.option(
     "--baseline-year",
     type=int,
-    default=2024,
+    default=VECTOR_END_YEAR,
     help="The annual shoreline used to generate the hotspot "
     "summary points. This is typically the most recent "
     "annual shoreline in the dataset.",
@@ -217,24 +191,24 @@ def continental_cli(
                 time=VECTOR_DATETIME,
             )
             fs = S3FileSystem(anon=False)
-            shoreline_paths = " ".join(
-                [
+
+            def vsicurl_paths(suffix):
+                """Find all tile GeoPackages ending in `suffix` as GDAL paths."""
+                # glob gives a list of paths unless detail=True
+                paths = cast(
+                    list[str],
+                    fs.glob(
+                        f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}{suffix}"
+                    ),
+                )
+                return " ".join(
                     f"'/vsicurl?max_retry=3&url={HTTPS_PREFIX}/{path.split('/',1)[1]}'"
-                    for path in fs.glob(
-                        f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}.gpkg"
-                    )
+                    for path in paths
                     if path.endswith("gpkg")
-                ]
-            )
-            ratesofchange_paths = " ".join(
-                [
-                    f"'/vsicurl?max_retry=3&url={HTTPS_PREFIX}/{path.split('/',1)[1]}'"
-                    for path in fs.glob(
-                        f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}_roc.gpkg"
-                    )
-                    if path.endswith("gpkg")
-                ]
-            )
+                )
+
+            shoreline_paths = vsicurl_paths(".gpkg")
+            ratesofchange_paths = vsicurl_paths("_roc.gpkg")
             return shoreline_paths, ratesofchange_paths
 
         # Setup input and output file paths
@@ -297,7 +271,7 @@ def continental_cli(
             OUTPUT_GPKG, layer="shorelines_annual", engine="pyogrio", use_arrow=True
         ).set_index("year")
 
-    except (fiona.errors.DriverError, ValueError):
+    except (DataSourceError, ValueError):
         raise FileNotFoundError(
             "Continental-scale annual shoreline and rates of "
             "change layers are required. Run without --skip-merge first."

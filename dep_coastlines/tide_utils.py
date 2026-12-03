@@ -3,7 +3,7 @@ from dep_tools.searchers import LandsatPystacSearcher
 from dep_tools.stac_utils import use_alternate_s3_href
 from eo_tides import pixel_tides
 from geopandas import GeoDataFrame
-from odc.geo.geobox import AnchorEnum, GeoBox
+from odc.geo import AnchorEnum
 from pystac import Item, ItemCollection
 from pystac_client import Client as PystacClient
 from xarray import DataArray, Dataset
@@ -19,7 +19,7 @@ from dep_coastlines.io import ProjOdcLoader
 
 def tides_for_area(
     area: GeoDataFrame, datetime: str = MOSAIC_DATETIME, **kwargs
-) -> Dataset:
+) -> DataArray:
     """Calculate tides for all landsat scenes in the given area and time.
 
     Args:
@@ -49,8 +49,8 @@ def tides_for_area(
 
 
 def tides_for_items(
-    items: ItemCollection | list[Item], area: GeoDataFrame | GeoBox, **kwargs
-) -> Dataset:
+    items: ItemCollection | list[Item], area: GeoDataFrame, **kwargs
+) -> DataArray:
     ds = ProjOdcLoader(
         chunks=dict(band=1, time=1, x=8192, y=8192),
         resampling={"qa_pixel": "nearest", "*": "cubic"},
@@ -64,7 +64,9 @@ def tides_for_items(
     return tides_lowres(ds, **kwargs)
 
 
-def tides_lowres(xr: Dataset, tide_directory="data/raw/tidal_models") -> Dataset:
+def tides_lowres(
+    xr: Dataset | DataArray, tide_directory="data/raw/tidal_models"
+) -> DataArray:
     tides_lowres = pixel_tides(
         xr,
         resample=False,

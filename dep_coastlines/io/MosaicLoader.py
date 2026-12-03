@@ -70,22 +70,22 @@ class MultiyearMosaicLoader(Loader):
 
         return output
 
-    def load(self, area) -> xr.Dataset | list[xr.Dataset]:
+    def load(self, areas) -> xr.Dataset | list[xr.Dataset]:
         """Load the data.
 
         :class:`MosaicLoader` loads data for each year of composite year.
 
         Args:
-            area (): Passed to :func:`MosaicLoader.load()`.
+            areas (): Passed to :func:`MosaicLoader.load()`.
 
         Returns:
 
         """
         if not isinstance(self._years_per_composite, list):
-            return self._load_composite_set(area, self._years_per_composite)
+            return self._load_composite_set(areas, self._years_per_composite)
         else:
             composite_sets = [
-                self._load_composite_set(area, years_per_composite)
+                self._load_composite_set(areas, years_per_composite)
                 for years_per_composite in self._years_per_composite
             ]
 
@@ -101,8 +101,8 @@ class MosaicLoader(Loader):
         self._itempath = itempath
         self._add_deviations = add_deviations
 
-    def load(self, area):
-        item_id = area.index.to_numpy()[0]
+    def load(self, areas):
+        item_id = areas.index.to_numpy()[0]
         stac_path = self._itempath.stac_path(item_id)
         try:
             stac_item = Item.from_file(f"{HTTPS_PREFIX}/{stac_path}")
@@ -115,7 +115,7 @@ class MosaicLoader(Loader):
         output[
             [
                 k
-                for k in output.keys()
+                for k in map(str, output.keys())
                 if not (k.endswith("mad") or k.endswith("stdev") or k == "count")
             ]
         ] /= 10_000
