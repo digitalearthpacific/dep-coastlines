@@ -1,11 +1,11 @@
 import warnings
+from collections.abc import Sequence
 
 import odc.stac
 import xarray as xr
 from dep_tools.loaders import Loader
 from dep_tools.namers import GenericItemPath
 from dep_tools.parsers import datetime_parser
-from numpy import mean
 from pystac import Item
 
 from dep_coastlines.common import coastlineItemPath
@@ -21,7 +21,7 @@ class MultiyearMosaicLoader(Loader):
         self,
         start_year: int,
         end_year: int,
-        years_per_composite: list[int] | int = [1, 3],
+        years_per_composite: Sequence[int] | int = (1, 3),
         version: str = MOSAIC_VERSION,
     ):
         """Initialize the loader.
@@ -29,20 +29,17 @@ class MultiyearMosaicLoader(Loader):
         Args:
             start_year: The first year.
             end_year: The last year.
-            years_per_composite: An integer or list of integers.
+            years_per_composite: An integer or sequence of integers.
             version: The version identifier.
         """
         super().__init__()
         self._datetime = f"{start_year}_{end_year}"
         self._version = version
-        if isinstance(years_per_composite, list):
-            if len(years_per_composite) == 1:
-                self._years_per_composite = years_per_composite[0]
-            else:
-                self._years_per_composite = years_per_composite
-                self._years_per_composite.sort()
-        else:
-            self._years_per_composite = years_per_composite  # int
+        self._years_per_composite = sorted(
+            [years_per_composite]
+            if isinstance(years_per_composite, int)
+            else years_per_composite
+        )
 
     def _load_composite_set(self, area, years_per_composite) -> xr.Dataset:
         dss = []
@@ -73,33 +70,26 @@ class MultiyearMosaicLoader(Loader):
     def load(self, areas) -> xr.Dataset | list[xr.Dataset]:
         """Load the data.
 
-        :class:`MosaicLoader` loads data for each year of composite year.
+        :class:`MosaicLoader` loads data for each year of each composite length.
 
         Args:
-            areas (): Passed to :func:`MosaicLoader.load()`.
+            areas: Passed to :func:`MosaicLoader.load()`.
 
         Returns:
-
+            A single Dataset if one composite length was requested, otherwise
+            a list of Datasets ordered from shortest to longest composite.
         """
-        if not isinstance(self._years_per_composite, list):
-            return self._load_composite_set(areas, self._years_per_composite)
-        else:
-            composite_sets = [
-                self._load_composite_set(areas, years_per_composite)
-                for years_per_composite in self._years_per_composite
-            ]
-
-            return composite_sets
+        composite_sets = [
+            self._load_composite_set(areas, years_per_composite)
+            for years_per_composite in self._years_per_composite
+        ]
+        return composite_sets[0] if len(composite_sets) == 1 else composite_sets
 
 
 class MosaicLoader(Loader):
-    def __init__(
-        self,
-        itempath: GenericItemPath,
-        add_deviations: bool = False,
-    ):
+    def __init__(self, itempath: GenericItemPath):
+        super().__init__()
         self._itempath = itempath
-        self._add_deviations = add_deviations
 
     def load(self, areas):
         item_id = areas.index.to_numpy()[0]
@@ -127,7 +117,6 @@ def _set_year_to_middle_year(ds: xr.Dataset) -> xr.Dataset:
     """For an xarray Dataset with a "year" coordinate with format YYYY/YYYY+2
     (e.g. 2021/2023), the year is set to the midpoint (2022 in this example)
     """
-    edge_years = [y.split("/") for y in ds.year.to_numpy()]
-    middle_years = [str(int(mean([int(y[0]), int(y[1])]))) for y in edge_years]
-    ds["year"] = middle_years
+    edge_years = [year.split("/") for year in ds.year.to_numpy()]
+    ds["year"] = [str((int(start) + int(end)) // 2) for start, end in edge_years]
     return ds

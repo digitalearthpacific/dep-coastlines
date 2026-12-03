@@ -3,23 +3,26 @@ from xml.etree import ElementTree as ET
 
 import geopandas as gpd
 import numpy as np
+import pandas as pd
 from coastlines.raster import tide_cutoffs
 from odc.geo.geom import box
 from xarray import concat
 
-from dep_coastlines.io.TideLoader import TideLoader
-from dep_coastlines.validation.util import make_tides
+from validation.util import make_tides
 
 
 def load_tides(gdf):
-    tide_loader = TideLoader(TIDES_NAMER)
+    # Tides are no longer stored, so model them for the Landsat record
+    # (16 day revisit), as in filter_nrcs_ortho_by_tides.py
+    all_time = pd.date_range(start="1984", end="2025", freq="16d").tolist()
     mins = []
     maxes = []
     for _, row in gdf.iterrows():
-        # First arg is not used
-        amin, amax = tide_cutoffs(
-            ds=None, tides_da=tide_loader.load((row.column, row.row))
+        tides = make_tides(
+            gpd.GeoDataFrame([row], crs=gdf.crs), crs=3832, time=all_time
         )
+        # First arg is not used
+        amin, amax = tide_cutoffs(ds=None, tides_da=tides)
         mins.append(amin.expand_dims(id=1))
         maxes.append(amax.expand_dims(id=1))
 
