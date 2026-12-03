@@ -23,7 +23,7 @@ def compare_roc(validation_contours):
         use_arrow=True,
     ).clip(aoi)
     # need to sort here or all_time_stats doesn't always get all data
-    validation_shorelines = shorelines_gdf[shorelines_gdf.year >= 2017].sort_values(
+    validation_shorelines = shorelines_gdf.loc[shorelines_gdf.year >= 2017].sort_values(
         by="year"
     )
 

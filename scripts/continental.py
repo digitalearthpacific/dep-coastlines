@@ -22,6 +22,7 @@
 import os
 import sys
 from pathlib import Path
+from typing import cast
 
 import click
 import fiona
@@ -35,6 +36,7 @@ from coastlines.vector import (
     vector_schema,
 )
 from dep_tools.utils import shift_negative_longitudes
+from pyogrio.errors import DataSourceError
 from s3fs import S3FileSystem
 from shapely.geometry.point import Point
 
@@ -191,8 +193,12 @@ def continental_cli(
             shoreline_paths = " ".join(
                 [
                     f"'/vsicurl?max_retry=3&url={HTTPS_PREFIX}/{path.split('/',1)[1]}'"
-                    for path in fs.glob(
-                        f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}.gpkg"
+                    # glob gives a list of paths unless detail=True
+                    for path in cast(
+                        list[str],
+                        fs.glob(
+                            f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}.gpkg"
+                        ),
                     )
                     if path.endswith("gpkg")
                 ]
@@ -200,8 +206,12 @@ def continental_cli(
             ratesofchange_paths = " ".join(
                 [
                     f"'/vsicurl?max_retry=3&url={HTTPS_PREFIX}/{path.split('/',1)[1]}'"
-                    for path in fs.glob(
-                        f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}_roc.gpkg"
+                    # glob gives a list of paths unless detail=True
+                    for path in cast(
+                        list[str],
+                        fs.glob(
+                            f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}_roc.gpkg"
+                        ),
                     )
                     if path.endswith("gpkg")
                 ]
@@ -268,7 +278,7 @@ def continental_cli(
             OUTPUT_GPKG, layer="shorelines_annual", engine="pyogrio", use_arrow=True
         ).set_index("year")
 
-    except (fiona.errors.DriverError, ValueError):
+    except (DataSourceError, ValueError):
         raise FileNotFoundError(
             "Continental-scale annual shoreline and rates of "
             "change layers are required. Run without --skip-merge first."

@@ -9,7 +9,7 @@ Please refer to raster_cleaning.py for specific functions.
 """
 
 from pathlib import Path
-from typing import Tuple
+from typing import Tuple, cast
 
 import geohash
 import geopandas as gpd
@@ -72,12 +72,13 @@ class Cleaner(Processor):
         )
 
     def process(
-        self, input: list[Dataset]
+        self, input_data: Dataset | list[Dataset]
     ) -> Tuple[Dataset, GeoDataFrame, GeoDataFrame | None]:
         """Clean the input mosaics and perform coastline extraction.
 
         Args:
-            input: An :class:`xarray.Dataset` with coordinates "x", "y" and
+            input_data: An :class:`xarray.Dataset`, or a list of them with
+                the annual mosaics first, with coordinates "x", "y" and
                 "year" and (minimally) the variable named by `water_index`,
                 `<water_index>_mad`, `count`, `nirwi`, `mndwi`, & `ndwi`.
                 It also must contain any variables used in the model
@@ -92,9 +93,10 @@ class Cleaner(Processor):
         """
         # Apply cloud mask
         if self.model is not None:
-            output, _ = self.model.apply_mask(input)
+            output, _ = self.model.apply_mask(input_data)
         else:
-            output = input
+            # Without the model, only the annual mosaics are used
+            output = input_data[0] if isinstance(input_data, list) else input_data
 
         # Fill missing data
         output = fill_with_nearby_dates(output)
@@ -193,9 +195,13 @@ class Cleaner(Processor):
         certainty_masks = certainty_masking(
             output.rename({variation_var: "stdev"}), stdev_threshold=0.3
         )
-        coastlines = contour_certainty(
-            coastlines.set_index("year"), certainty_masks
-        ).reset_index()
+        # pandas types set_index and reset_index as returning a DataFrame
+        coastlines = cast(
+            GeoDataFrame,
+            contour_certainty(
+                coastlines.set_index("year"), certainty_masks
+            ).reset_index(),
+        )
 
         roc_points = calculate_rates_of_change(
             contours=coastlines,
@@ -238,7 +244,7 @@ def calculate_rates_of_change(
     contours.year = contours.year.astype(str)
     contours = contours.set_index("year")  # pyright: ignore[reportAssignmentType]
 
-    baseline_year = contours.index.astype(int).max().astype(str)
+    baseline_year = str(contours.index.astype(int).max())
     # Define points at 30-m intervals
     points_gdf = points_on_line(contours, baseline_year, distance=30)
     if points_gdf is not None and len(points_gdf) > 0:
@@ -260,10 +266,7 @@ def calculate_rates_of_change(
         .apply(lambda x: geohash.encode(x.y, x.x, precision=10))
         .rename("uid")
     )
-    points_gdf = points_gdf.set_index(uids)
-
-    contours = contours.reset_index()
-    contours.year = contours.year.astype(int)
+    points_gdf.index = uids
     return points_gdf
 
 
@@ -337,4 +340,7 @@ def add_attributes(
         attribute_col="ISO_Ter1",
         rename_col="eez_territory",  # pyright: ignore[reportArgumentType]
     )
-    return output_coastlines, output_roc_points
+    # region_atttributes returns GeoDataFrames, but isn't annotated
+    return cast(
+        tuple[GeoDataFrame, GeoDataFrame], (output_coastlines, output_roc_points)
+    )

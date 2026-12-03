@@ -257,7 +257,7 @@ def load_gadm_land(ds: Dataset | DataArray) -> DataArray:
     return land.rio.clip_box(*bounds).squeeze().rio.reproject_match(ds).astype(bool)
 
 
-def load_land_additions(da: DataArray) -> Dataset:
+def load_land_additions(da: DataArray) -> DataArray:
 
     additions = (
         gpd.read_file("data/land_areas_to_add.gpkg")

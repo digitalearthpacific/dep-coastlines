@@ -3,6 +3,7 @@ from datetime import datetime
 import pytest
 from create_mosaic import ItemFilterer, _run_single_task
 from dep_tools.exceptions import EmptyCollectionError
+from dep_tools.task import AwsStacTask
 from pystac import Item
 
 
@@ -46,7 +47,7 @@ def test_filter_raises_when_nothing_matches(items):
         ItemFilterer(items, "2010")
 
 
-class _FakeTask:
+class _FakeTask(AwsStacTask):
     def __init__(self, result):
         self._result = result
 

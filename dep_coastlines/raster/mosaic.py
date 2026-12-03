@@ -16,11 +16,11 @@ from dep_coastlines.tide_utils import filter_by_tides
 class MosaicProcessor(LandsatProcessor):
     """Create a tide-filtered annual mosaic."""
 
-    def __init__(self, all_tides: Dataset, **kwargs):
+    def __init__(self, all_tides: DataArray, **kwargs):
         """Create the Processor.
 
         Args:
-            all_tides: A dataset containing tidal data for all times.
+            all_tides: Tide heights for all times.
             **kwargs: Passed to :class:`dep_tools.processors.LandsatProcessor`.
         """
         super().__init__(**kwargs)
