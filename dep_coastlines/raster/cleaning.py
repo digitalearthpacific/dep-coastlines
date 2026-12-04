@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import overload
 
 import geopandas as gpd
 import numpy as np
@@ -14,6 +15,90 @@ from skimage.measure import label
 from xarray import DataArray, Dataset, apply_ufunc
 
 from dep_coastlines.grid import aoi_raster
+
+
+def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
+    """Mask the water index to land and the ocean next to it, for each year.
+
+    Removes areas mistaken for land (often unmasked clouds) that aren't
+    connected to known land, ocean far from land, and inland water.
+
+    Args:
+        water_index: The water index for each year, with dims x, y & year.
+            Negative values are land.
+        mosaics: The mosaics `water_index` came from, with the variables
+            `ndwi`, `mndwi` and `nirwi`.
+
+    Returns:
+        `water_index`, null outside the coastal zone.
+    """
+    # Since we are operating using a buffer around the gadm boundary (see grid.py),
+    # there are a lot of inland areas which we need to make sure are coded as land.
+    # This is most important when we are detecting inland water below.
+    gadm_land = load_gadm_land(mosaics)
+
+    # places missed likely because they only appeared in portions
+    # of the time period (like e.g. volcanos).
+    land_additions = load_land_additions(water_index)
+
+    # Erode gadm land significantly to ensure land-ocean boundaries which are
+    # mismapped (include too much land) is not included.
+    core_land = mask_cleanup(gadm_land, mask_filters=[("erosion", 60)]) | land_additions
+
+    consensus_land = find_consensus_land(mosaics, core_land)
+
+    # Define candidate land as areas identified as land in this year's data.
+    # This contains land, but also likely some areas misidentified due to
+    # clouds that were not masked, etc. These areas will be further filtered.
+    candidate_land = water_index < 0
+
+    # Identify land areas connected in some way to consensus areas.
+    connected_areas = remove_disconnected_land(consensus_land, candidate_land)
+
+    # Define consensus land for each year as known land areas or places
+    # connected to it.
+    annual_consensus_land = core_land | connected_areas
+
+    # Next, expand the analysis zone to include a collar of water, so
+    # the coastline extraction can work. This is accomplished by iteratively
+    # dilating land.
+    analysis_zone = define_analysis_zone(
+        core_land=annual_consensus_land,
+        water_index=water_index,
+    )
+
+    # Mask areas outside the analysis zone
+    water_index = water_index.where(analysis_zone)
+
+    # Now remove inland water, defined as places not connected to the ocean.
+
+    # First, define consensus ocean as the inverse of a liberal definition of land.
+    # We use gadm as it doesn't generally include inland water bodies,
+    # (though sometimes it includes rivers (PNG & Fiji) as they are connected
+    # to the ocean, and will be handled during certainty masking)
+    # We also include consensus land, which may include areas not in gadm.
+    consensus_ocean = ~(consensus_land | gadm_land)
+    annual_inland_water = map_inland_water(consensus_ocean, water_index)
+    return water_index.where(~annual_inland_water)
+
+
+def find_consensus_land(mosaics: Dataset, core_land: DataArray) -> DataArray:
+    """Find land that all water indices agree on across years.
+
+    Args:
+        mosaics: Mosaics with the variables `ndwi`, `mndwi` and `nirwi`, and
+            a "year" dimension.
+        core_land: Known land, which is always included.
+
+    Returns:
+        A boolean DataArray, true where the median of every water index over
+        all years is land, or where `core_land` is true.
+    """
+    return (
+        (mosaics.ndwi.median(dim="year", skipna=True) < 0)
+        & (mosaics.mndwi.median(dim="year", skipna=True) < 0)
+        & (mosaics.nirwi.median(dim="year", skipna=True) < 0)
+    ) | core_land
 
 
 def define_analysis_zone(
@@ -180,6 +265,10 @@ def map_inland_water(consensus_ocean: DataArray, water_index: DataArray) -> Data
     return annual_water & ~annual_ocean
 
 
+@overload
+def fill_with_nearby_dates(xarr: DataArray) -> DataArray: ...
+@overload
+def fill_with_nearby_dates(xarr: Dataset) -> Dataset: ...
 def fill_with_nearby_dates(xarr: DataArray | Dataset) -> DataArray | Dataset:
     """Fill missing values with those from the prior or following year.
 
