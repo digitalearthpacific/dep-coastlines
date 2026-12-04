@@ -7,6 +7,7 @@ import rioxarray as rx
 import xarray as xr
 import xrspatial as xs
 from geocube.api.core import make_geocube
+from numpy import isfinite
 from odc.algo import mask_cleanup
 from rasterio.warp import transform_bounds
 from scipy.ndimage import gaussian_filter
@@ -15,6 +16,24 @@ from skimage.measure import label
 from xarray import DataArray, Dataset, apply_ufunc
 
 from dep_coastlines.grid import aoi_raster
+
+
+def prepare_water_index(water_index: DataArray) -> DataArray:
+    """Remove infinite values from the water index and smooth each year.
+
+    Args:
+        water_index: The water index, with dims x, y & year and a CRS.
+
+    Returns:
+        The smoothed water index, null where the input was not finite.
+    """
+    return (
+        water_index.where(isfinite(water_index))
+        .groupby("year")
+        .map(smooth_gaussian)
+        # The CRS is lost in the groupby
+        .rio.write_crs(water_index.rio.crs)
+    )
 
 
 def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:

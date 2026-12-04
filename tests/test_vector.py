@@ -9,8 +9,8 @@ from dep_tools.task import NoOutputError
 from shapely.geometry import box
 
 from dep_coastlines.common import coastlineItemPath
-from dep_coastlines.config import CLOUD_MODEL_FILE, HTTPS_PREFIX, VECTOR_DATASET_ID
-from dep_coastlines.grid import _check_on_s3, remote_aoi_raster_path
+from dep_coastlines.config import VECTOR_DATASET_ID, cloud_model_file
+from dep_coastlines.grid import grid_is_built
 from dep_coastlines.io import MultiyearMosaicLoader
 from dep_coastlines.vector import (
     Cleaner,
@@ -19,9 +19,8 @@ from dep_coastlines.vector import (
     calculate_roc_stats,
 )
 
-# A small island in the northwest corner of tile (63, 19), in Fiji. The
-# window is in pixels of the tile's 30 m grid and in its CRS (EPSG:32660).
-TILE_ID = (63, 19)
+# A small island in the northwest corner of the test tile (see conftest.py).
+# The window is in pixels of the tile's 30 m grid and in its CRS (EPSG:32660).
 PIXEL_WINDOW = dict(x=slice(0, 350), y=slice(0, 600))
 WINDOW_BOUNDS = (561_570, -2_060_910, 572_070, -2_042_910)
 
@@ -33,11 +32,11 @@ EXISTING_VECTOR_YEARS = "1999/2025"
 
 # Fixtures
 @pytest.fixture(scope="module")
-def existing_output_url() -> str:
+def existing_output_url(tile_area) -> str:
     itempath = coastlineItemPath(
         VECTOR_DATASET_ID, EXISTING_VECTOR_VERSION, time=EXISTING_VECTOR_YEARS
     )
-    return f"{HTTPS_PREFIX}/{itempath.path(TILE_ID, ext='')}"
+    return itempath.path(tile_area.index[0], ext="", absolute=True)
 
 
 @pytest.fixture(scope="module")
@@ -183,23 +182,27 @@ def test_add_attributes_adds_eez_territory(existing_coastlines, existing_roc_poi
 
 
 # Cleaner
-# The analysis grid and AOI raster are needed to find land, and are only
-# available once built for the current grid version.
-def _grid_is_built() -> bool:
-    try:
-        _check_on_s3(remote_aoi_raster_path)
-    except FileNotFoundError:
-        return False
-    return True
-
-
-needs_grid = pytest.mark.skipif(
-    not _grid_is_built(), reason="the analysis grid is not built on S3"
-)
-
-# The 0.9 mosaics and cloud model aren't made yet
+# Pinned to versions that exist, like the outputs above
 CLEANER_MOSAIC_VERSION = "0.8.1"
-CLEANER_MODEL_FILE = CLOUD_MODEL_FILE.with_name("cloud_model_0.8.1.joblib")
+CLEANER_MODEL_FILE = cloud_model_file("0.8.1")
+
+
+@pytest.fixture(scope="module")
+def tile_mosaics(tile_area) -> list[xr.Dataset]:
+    # The analysis grid's AOI raster is needed to find land, and is only
+    # available once built for the current grid version.
+    if not grid_is_built():
+        pytest.skip("the analysis grid is not built on S3")
+    loader = MultiyearMosaicLoader(2019, 2023, version=CLEANER_MOSAIC_VERSION)
+    output = loader.load(tile_area)
+    assert isinstance(output, list)
+    return output
+
+
+@pytest.fixture(scope="module")
+def mosaics(tile_mosaics) -> list[xr.Dataset]:
+    # Loaded once, since more than one test processes them
+    return [mosaic.isel(PIXEL_WINDOW).compute() for mosaic in tile_mosaics]
 
 
 @pytest.fixture(scope="module")
@@ -210,56 +213,37 @@ def dask_client():
 
 
 @pytest.fixture(scope="module")
-def mosaics() -> list[xr.Dataset]:
-    area = gpd.GeoDataFrame(
-        dict(epsg=[32660]),
-        geometry=[box(178, -18, 179, -17)],
-        index=pd.MultiIndex.from_tuples([TILE_ID], names=["column", "row"]),
-        crs=4326,
-    )
-    loader = MultiyearMosaicLoader(2019, 2023, version=CLEANER_MOSAIC_VERSION)
-    output = loader.load(area)
-    assert isinstance(output, list)
-    return [mosaic.isel(PIXEL_WINDOW) for mosaic in output]
-
-
-@pytest.fixture(scope="module")
 def cleaner_output(dask_client, mosaics):
     return Cleaner(model_file=CLEANER_MODEL_FILE).process(mosaics)
 
 
-@needs_grid
 def test_cleaner_returns_water_index_for_each_year(cleaner_output, mosaics):
     water_index, _, _ = cleaner_output
     assert list(water_index.data_vars) == list(mosaics[0].year.values)
     assert water_index.rio.crs == mosaics[0].rio.crs
 
 
-@needs_grid
 def test_cleaner_returns_coastlines_for_each_year(cleaner_output, mosaics):
     _, coastlines, _ = cleaner_output
     assert set(coastlines.index.astype(str)) == set(mosaics[0].year.values)
     assert {"certainty", "eez_territory"} <= set(coastlines.columns)
 
 
-@needs_grid
 def test_cleaner_returns_rates_of_change(cleaner_output):
     _, _, roc_points = cleaner_output
     assert len(roc_points) > 0
     assert {"rate_time", "eez_territory"} <= set(roc_points.columns)
 
 
-@needs_grid
 def test_cleaner_runs_without_model(mosaics):
     _, coastlines, _ = Cleaner(model_file=None).process(mosaics)
     assert len(coastlines) > 0
 
 
-@needs_grid
-def test_cleaner_raises_when_no_coastline(dask_client, mosaics):
-    # The middle of the tile is open ocean
-    ocean = [
-        mosaic.isel(x=slice(1000, 1100), y=slice(1500, 1600)) for mosaic in mosaics
-    ]
+def test_cleaner_raises_when_no_coastline(dask_client, tile_mosaics):
+    # Open ocean in the middle of the tile
+    ocean_window = dict(x=slice(1000, 1100), y=slice(1500, 1600))
+    ocean = [mosaic.isel(ocean_window) for mosaic in tile_mosaics]
+    assert ocean[0].twndwi.notnull().any()
     with pytest.raises(NoOutputError):
         Cleaner(model_file=CLEANER_MODEL_FILE).process(ocean)

@@ -86,9 +86,8 @@ def build() -> None:
             `config.GRID_VERSION`. Outputs were made with that version, so
             it must not change.
     """
-    # The grid is uploaded last, so it only exists once a build has finished.
     # A raster left by a failed upload is overwritten instead of blocking.
-    if S3FileSystem(anon=True).exists(buffered_grid_bucket_path):
+    if grid_is_built():
         raise FileExistsError(
             f"Grid version {config.GRID_VERSION} already exists at "
             f"s3://{buffered_grid_bucket_path}. "
@@ -104,6 +103,14 @@ def build() -> None:
     write_fs = S3FileSystem(anon=False)
     write_fs.put_file(local_aoi_raster_path, remote_aoi_raster_path)
     write_fs.put_file(local_grid_path, buffered_grid_bucket_path)
+
+
+def grid_is_built() -> bool:
+    """Whether a finished build of `config.GRID_VERSION` is on S3.
+
+    The grid is uploaded last, so it only exists once a build has finished.
+    """
+    return S3FileSystem(anon=True).exists(buffered_grid_bucket_path)
 
 
 def debug_grid() -> gpd.GeoDataFrame:

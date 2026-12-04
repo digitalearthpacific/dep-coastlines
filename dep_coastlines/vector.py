@@ -7,6 +7,7 @@ adds summary statistics to the rates of change, after the per-tile outputs
 are merged.
 """
 
+from functools import partial
 from pathlib import Path
 from typing import cast
 
@@ -25,7 +26,6 @@ from dea_tools.spatial import subpixel_contours
 from dep_tools.processors import Processor
 from dep_tools.task import NoOutputError
 from joblib import load
-from numpy import isfinite
 from pandas import DataFrame
 from xarray import DataArray, Dataset
 
@@ -39,7 +39,7 @@ from dep_coastlines.config import (
 from dep_coastlines.raster.cleaning import (
     fill_with_nearby_dates,
     mask_to_coastal_zone,
-    smooth_gaussian,
+    prepare_water_index,
 )
 
 
@@ -130,24 +130,6 @@ class Cleaner(Processor):
             coastlines,
             roc_points,
         )
-
-
-def prepare_water_index(water_index: DataArray) -> DataArray:
-    """Remove infinite values from the water index and smooth each year.
-
-    Args:
-        water_index: The water index, with dims x, y & year and a CRS.
-
-    Returns:
-        The smoothed water index, null where the input was not finite.
-    """
-    return (
-        water_index.where(isfinite(water_index))
-        .groupby("year")
-        .map(smooth_gaussian)
-        # The CRS is lost in the groupby
-        .rio.write_crs(water_index.rio.crs)
-    )
 
 
 def extract_coastlines(water_index: DataArray, mosaics: Dataset) -> gpd.GeoDataFrame:
@@ -249,18 +231,14 @@ def add_attributes(
         .clip(coastlines.buffer(250).to_crs(OUTPUT_CRS).total_bounds)
         .to_crs(coastlines.crs)
     )
-    output_coastlines = region_atttributes(
-        coastlines.set_index("year"),
-        these_areas,
+    add_eez_territory = partial(
+        region_atttributes,
+        region_gdf=these_areas,
         attribute_col="ISO_Ter1",
         rename_col="eez_territory",  # pyright: ignore[reportArgumentType]
     )
-    output_roc_points = region_atttributes(
-        roc_points,
-        these_areas,
-        attribute_col="ISO_Ter1",
-        rename_col="eez_territory",  # pyright: ignore[reportArgumentType]
-    )
+    output_coastlines = add_eez_territory(coastlines.set_index("year"))
+    output_roc_points = add_eez_territory(roc_points)
     # region_atttributes returns GeoDataFrames, but isn't annotated
     return cast(
         tuple[gpd.GeoDataFrame, gpd.GeoDataFrame],

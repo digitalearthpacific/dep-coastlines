@@ -34,10 +34,16 @@ in one run since tide filtering uses the full time series."""
 CLOUD_MODEL_VERSION = MOSAIC_VERSION
 """str: The version of the cloud model. It matches the mosaic version, since
 the model is trained on and applied to those mosaics."""
-CLOUD_MODEL_FILE = (
-    Path(__file__).parent / "cloud_model" / f"cloud_model_{CLOUD_MODEL_VERSION}.joblib"
-)
-"""Path: The fitted cloud model. Kept in the package so it ships with the code."""
+
+
+def cloud_model_file(version: str) -> Path:
+    """The fitted cloud model for `version`. Kept in the package so it ships
+    with the code."""
+    return Path(__file__).parent / "cloud_model" / f"cloud_model_{version}.joblib"
+
+
+CLOUD_MODEL_FILE = cloud_model_file(CLOUD_MODEL_VERSION)
+"""Path: The fitted cloud model for the current version."""
 CLOUD_MODEL_TRAINING_DATA_FILE = Path(
     f"data/cloud_model_training_data_{CLOUD_MODEL_VERSION}.csv"
 )
