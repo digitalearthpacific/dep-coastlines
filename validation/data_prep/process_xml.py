@@ -3,28 +3,9 @@ from xml.etree import ElementTree as ET
 
 import geopandas as gpd
 import numpy as np
-from coastlines.raster import tide_cutoffs
 from odc.geo.geom import box
-from xarray import concat
 
-from dep_coastlines.io.TideLoader import TideLoader
-from dep_coastlines.validation.util import make_tides
-
-
-def load_tides(gdf):
-    tide_loader = TideLoader(TIDES_NAMER)
-    mins = []
-    maxes = []
-    for _, row in gdf.iterrows():
-        # First arg is not used
-        amin, amax = tide_cutoffs(
-            ds=None, tides_da=tide_loader.load((row.column, row.row))
-        )
-        mins.append(amin.expand_dims(id=1))
-        maxes.append(amax.expand_dims(id=1))
-
-    # I assume that areas won't overlap, but we might need to consider that
-    return concat(mins, dim="id").mean(dim="id"), concat(maxes, dim="id").mean(dim="id")
+from validation.util import make_tides, mean_tide_cutoffs
 
 
 def prep_xml():
@@ -75,7 +56,7 @@ def prep_xml():
 
 def calculate_valid_areas(gdf):
     # 1 load existing tides
-    tide_cutoff_min_lr, tide_cutoff_max_lr = load_tides(gdf)
+    tide_cutoff_min_lr, tide_cutoff_max_lr = mean_tide_cutoffs(gdf)
     # 2 calculate tides for here
     this_tide = make_tides(gdf.iloc[0], tide_cutoff_min_lr.odc.crs)
     # 3 see if within cutoff and where
