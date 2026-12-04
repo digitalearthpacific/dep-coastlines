@@ -130,7 +130,6 @@ def _process_all_years(
     processor = MosaicProcessor(
         tides,
         mask_clouds=True,
-        scale_and_offset=True,
         send_area_to_processor=True,
     )
 

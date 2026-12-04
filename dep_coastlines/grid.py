@@ -66,9 +66,13 @@ def aoi_raster() -> DataArray:
         FileNotFoundError: If the raster is not on S3.
     """
     _check_on_s3(remote_aoi_raster_path)
-    return cast(
+    raster = cast(
         DataArray, rx.open_rasterio(f"s3://{remote_aoi_raster_path}", chunks=True)
     )
+    # The raster is written without a nodata value. Setting it to 0 means
+    # pixels outside the raster are filled as not land when reprojected,
+    # rather than with 255, which counts as land.
+    return raster.rio.write_nodata(0)
 
 
 def build() -> None:
@@ -82,9 +86,8 @@ def build() -> None:
             `config.GRID_VERSION`. Outputs were made with that version, so
             it must not change.
     """
-    # The grid is uploaded last, so it only exists once a build has finished.
     # A raster left by a failed upload is overwritten instead of blocking.
-    if S3FileSystem(anon=True).exists(buffered_grid_bucket_path):
+    if grid_is_built():
         raise FileExistsError(
             f"Grid version {config.GRID_VERSION} already exists at "
             f"s3://{buffered_grid_bucket_path}. "
@@ -100,6 +103,14 @@ def build() -> None:
     write_fs = S3FileSystem(anon=False)
     write_fs.put_file(local_aoi_raster_path, remote_aoi_raster_path)
     write_fs.put_file(local_grid_path, buffered_grid_bucket_path)
+
+
+def grid_is_built() -> bool:
+    """Whether a finished build of `config.GRID_VERSION` is on S3.
+
+    The grid is uploaded last, so it only exists once a build has finished.
+    """
+    return S3FileSystem(anon=True).exists(buffered_grid_bucket_path)
 
 
 def debug_grid() -> gpd.GeoDataFrame:

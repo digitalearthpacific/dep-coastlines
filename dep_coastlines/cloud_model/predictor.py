@@ -30,22 +30,19 @@ class ModelPredictor:
         return concat(masks, dim="year")
 
     def apply_mask(self, input):
-        cloud_code = self.code_for_name("cloud")
-        if isinstance(input, list):
-            mask = self.calculate_mask(input[0])
-            output = input[0].where(mask.Predictions != cloud_code, drop=False)
-            for ds in input[1:]:
-                ds = ds.sel(year=ds.year[ds.year.isin(output.year)])
-                this_mask = self.calculate_mask(ds)
-                missings = (output.isnull()) | (output["count"] <= 4)
-                mask = mask.where(
-                    mask.Predictions != cloud_code,
-                    this_mask.where(this_mask.Predictions != cloud_code, drop=False),
-                )
-                output = output.where(
-                    ~missings, ds.where(this_mask.Predictions != cloud_code, drop=False)
-                )
-        else:
-            mask = self.calculate_mask(input)
-            output = input.where(mask != cloud_code)
-        return output, mask
+        datasets = input if isinstance(input, list) else [input]
+        output = self._remove_clouds(datasets[0])
+        for ds in datasets[1:]:
+            # Only predict on years that can be used
+            ds = ds.sel(year=ds.year[ds.year.isin(output.year)])
+            # Some years may have no multi-year mosaic. Fill them with NaN
+            # so they line up with the annual years and give no fallback
+            fallback = self._remove_clouds(ds).reindex(year=output.year)
+            missings = output.isnull() | (output["count"] <= 4)
+            output = output.where(~missings, fallback)
+        return output
+
+    def _remove_clouds(self, ds):
+        """Set pixels the model classes as cloud to NaN."""
+        mask = self.calculate_mask(ds)
+        return ds.where(mask.Predictions != self.code_for_name("cloud"))

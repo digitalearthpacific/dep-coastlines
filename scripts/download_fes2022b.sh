@@ -56,7 +56,8 @@ for d in "${subdirs[@]}"; do
 
         remote_size=$(curl "${curl_opts[@]}" --head "$url" |
             tr -d '\r' | awk 'tolower($1)=="content-length:" {print $2}' | tail -1)
-        local_size=$(stat -f %z "$out" 2>/dev/null || stat -c %s "$out" 2>/dev/null || echo 0)
+        # GNU stat first: on Linux, `stat -f` prints file system info, not the size
+        local_size=$(stat -c %s "$out" 2>/dev/null || stat -f %z "$out" 2>/dev/null || echo 0)
 
         if [[ "$local_size" == "$remote_size" ]]; then
             echo "  have  $d/$(basename "$out")"
