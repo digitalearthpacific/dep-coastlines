@@ -2,14 +2,16 @@
 
 import geopandas as gpd
 import netCDF4  # see note in calculate_tides.py
+import pandas as pd
 import rioxarray as rx
+from coastlines.raster import tide_cutoffs
 from odc.geo import Resolution
 from odc.geo.geobox import GeoBox
 from odc.geo.geom import Geometry
 from odc.geo.xr import xr_zeros
 from retry import retry
 from rioxarray.merge import merge_arrays
-from xarray import DataArray
+from xarray import DataArray, concat
 
 from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import (
@@ -95,3 +97,21 @@ def _get_da(gdf, crs=None, time=None):
 
 def make_tides(gdf, crs=None, time=None):
     return tides_lowres(_get_da(gdf, crs, time)).squeeze(drop=True)
+
+
+def mean_tide_cutoffs(gdf: gpd.GeoDataFrame) -> tuple[DataArray, DataArray]:
+    """Calculate the low and high tide cutoffs for each area in `gdf`, from
+    tides modelled across the Landsat record, and average them."""
+    # Landsat revisit time
+    all_time = pd.date_range(start="1984", end="2025", freq="16d").tolist()
+    mins = []
+    maxes = []
+    for i in range(len(gdf)):
+        tides = make_tides(gdf.iloc[[i]], crs=3832, time=all_time)
+        # First arg is not used
+        amin, amax = tide_cutoffs(ds=None, tides_da=tides)
+        mins.append(amin.expand_dims(id=1))
+        maxes.append(amax.expand_dims(id=1))
+
+    # I assume that areas won't overlap, but we might need to consider that
+    return concat(mins, dim="id").mean(dim="id"), concat(maxes, dim="id").mean(dim="id")

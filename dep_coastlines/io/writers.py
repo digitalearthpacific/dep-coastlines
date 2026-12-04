@@ -42,7 +42,7 @@ class CoastlineWriter(Writer):
                 contours,
                 item_id,
                 ".gpkg",
-                layer=f"lines_{item_id}",
+                layer_prefix="lines",
                 geometry=["MultiLineString", "LineString"],
             ),
         ]
@@ -52,10 +52,10 @@ class CoastlineWriter(Writer):
                     rates_of_change,
                     item_id,
                     "_roc.gpkg",
-                    layer=f"roc_{item_id}",
+                    layer_prefix="roc",
                     geometry="Point",
                     # This is too short in the deafrica schema
-                    outl_time="str:130",
+                    schema_overrides=dict(outl_time="str:130"),
                 )
             )
         return paths
@@ -65,18 +65,18 @@ class CoastlineWriter(Writer):
         data: GeoDataFrame,
         item_id: str,
         ext: str,
-        layer: str,
+        layer_prefix: str,
         geometry: str | list[str],
-        **schema_overrides: str,
+        schema_overrides: dict[str, str] | None = None,
     ) -> str:
-        schema = _schema(data, geometry, **schema_overrides)
+        schema = _schema(data, geometry, schema_overrides or {})
         return self._write(
             data,
             item_id,
             ext,
             driver="GPKG",
             engine="fiona",
-            layer=layer,
+            layer=f"{layer_prefix}_{item_id}",
             schema=schema,
         )
 
@@ -91,7 +91,7 @@ class CoastlineWriter(Writer):
 
 
 def _schema(
-    data: GeoDataFrame, geometry: str | list[str], **overrides: str
+    data: GeoDataFrame, geometry: str | list[str], overrides: dict[str, str]
 ) -> dict[str, dict[str, str] | str | list[str]]:
     """Build the output schema from the DEA Coastlines column types, with
     changes for this project."""

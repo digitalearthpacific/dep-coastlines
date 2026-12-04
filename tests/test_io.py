@@ -86,7 +86,7 @@ def test_schema():
         dict(year=[2021], certainty=["good"], eez_territory=["FJI"]),
         geometry=[LineString([(0, 0), (1, 1)])],
     )
-    schema = _schema(contours, "LineString", certainty="str:30")
+    schema = _schema(contours, "LineString", dict(certainty="str:30"))
     assert schema == dict(
         properties=dict(year="int:4", certainty="str:30", eez_territory="str:3"),
         geometry="LineString",
