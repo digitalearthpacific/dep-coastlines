@@ -93,7 +93,7 @@ class Cleaner(Processor):
         """
         # Apply cloud mask
         if self.model is not None:
-            output, _ = self.model.apply_mask(input_data)
+            output = self.model.apply_mask(input_data)
         else:
             # Without the model, only the annual mosaics are used
             output = input_data[0] if isinstance(input_data, list) else input_data
