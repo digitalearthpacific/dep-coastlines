@@ -21,7 +21,7 @@ spec:
     - name: code-file
       value: "src/create_coastlines.py"
     - name: version
-      value: "0.8.4dev4"
+      value: "0.9.0"
     - name: image-tag
       value: "v0.8.4dev4"
     - name: dataset-id

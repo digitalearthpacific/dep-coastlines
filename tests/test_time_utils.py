@@ -1,3 +1,5 @@
+import pytest
+
 from dep_coastlines.time_utils import composite_from_years
 
 
@@ -16,3 +18,9 @@ def test_list_of_sizes_concatenates_composites_in_order():
         "1999/2001",
         "2000/2002",
     ]
+
+
+@pytest.mark.parametrize("years_per_composite", [0, -1, 2, [1, 2]])
+def test_invalid_composite_sizes_raise(years_per_composite):
+    with pytest.raises(ValueError):
+        composite_from_years(["2000"], years_per_composite)

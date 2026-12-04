@@ -8,17 +8,11 @@ BUCKET = "dep-public-staging"
 
 
 OUTPUT_CRS = 3832
-"""str | int: The CRS of the output data."""
+"""int: The EPSG code of the output CRS."""
 
 _region = "us-west-2"
 HTTPS_PREFIX = f"https://{BUCKET}.s3.{_region}.amazonaws.com"
 """str: The https domain for output data."""
-
-AOI_URL = f"{HTTPS_PREFIX}/aoi/aoi.gpkg"
-"""str: The web url to the AOI."""
-
-CURRENT_COASTLINES_OUTPUT = "data/processed/0-7-0-54/dep_ls_coastlines_0-7-0-54.gpkg"
-NEXT_GEN_COASTLINES_OUTPUT = "data/processed/0.8.2/dep_ls_coastlines_0.8.2.gpkg"
 
 GRID_VERSION = "0.9"
 """str: The version of the analysis grid and area of interest raster. It
@@ -49,7 +43,7 @@ CLOUD_MODEL_TRAINING_DATA_FILE = Path(
 )
 """Path: Mosaic values at the training points, used to fit the cloud model."""
 
-VECTOR_VERSION = "0.8.4dev4"
+VECTOR_VERSION = "0.9.0"
 VECTOR_DATASET_ID = "coastlines/interim/coastlines"
 VECTOR_START_YEAR = 1999
 """int: The first year of coastlines, also the base year for rates of change."""

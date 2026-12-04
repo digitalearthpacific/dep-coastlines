@@ -28,8 +28,9 @@ def tides_for_area(
         **kwargs: Additional arguments passed to :func:`tides_for_items`.
 
     Returns:
-
+        Low resolution tide heights, as returned by :func:`tides_lowres`.
     """
+    # The USGS catalog links to https assets; use the s3 copies instead
     modifier = (
         use_alternate_s3_href
         if STAC_CATALOG_URL == "https://landsatlook.usgs.gov/stac-server"
@@ -51,9 +52,22 @@ def tides_for_area(
 def tides_for_items(
     items: ItemCollection | list[Item], area: GeoDataFrame, **kwargs
 ) -> DataArray:
-    ds = ProjOdcLoader(
+    """Calculate tides for the given landsat scenes.
+
+    Only the red band is loaded, to give the times and pixel grid the tides
+    are modelled on.
+
+    Args:
+        items: The landsat scenes.
+        area: The area to load, with an "epsg" column giving its CRS.
+        **kwargs: Additional arguments passed to :func:`tides_lowres`.
+
+    Returns:
+        Low resolution tide heights, as returned by :func:`tides_lowres`.
+    """
+    scenes = ProjOdcLoader(
         chunks=dict(band=1, time=1, x=8192, y=8192),
-        resampling={"qa_pixel": "nearest", "*": "cubic"},
+        resampling="cubic",
         fail_on_error=False,
         bands=["red"],
         clip_to_area=True,
@@ -61,14 +75,24 @@ def tides_for_items(
         anchor=AnchorEnum.CENTER,
     ).load(items, area)
 
-    return tides_lowres(ds, **kwargs)
+    return tides_lowres(scenes, **kwargs)
 
 
 def tides_lowres(
-    xr: Dataset | DataArray, tide_directory="data/raw/tidal_models"
+    data: Dataset | DataArray, tide_directory: str = "data/raw/tidal_models"
 ) -> DataArray:
-    tides_lowres = pixel_tides(
-        xr,
+    """Model tide heights at each time of `data`, on a coarse (3.3 km) grid.
+
+    Args:
+        data: Data whose times and extent the tides are modelled for.
+        tide_directory: The folder holding the tide model files.
+
+    Returns:
+        Tide heights in meters, with dimensions ("time", "y", "x"). Times are
+        strings, so callers need to convert them to match their data.
+    """
+    tides = pixel_tides(
+        data,
         resample=False,
         model=TIDE_MODEL,
         directory=tide_directory,
@@ -78,25 +102,37 @@ def tides_lowres(
         extrapolate=True,
     ).transpose("time", "y", "x")
 
-    tides_lowres.coords["time"] = tides_lowres.coords["time"].astype("str")
-    return tides_lowres
+    tides.coords["time"] = tides.coords["time"].astype("str")
+    return tides
 
 
 def filter_by_tides(ds: Dataset, tides_lr: DataArray) -> Dataset:
-    """Remove out of range tide values from a given dataset."""
+    """Mask pixels of `ds` whose tide height is outside the target range.
+
+    The range is found from the full time series of `tides_lr` (see
+    :func:`coastlines.raster.tide_cutoffs`). Times that `ds` and `tides_lr`
+    don't share are dropped, as are times with no pixels in range.
+
+    Args:
+        ds: The data to filter.
+        tides_lr: Low resolution tide heights, as returned by
+            :func:`tides_lowres`, with times of the same type as `ds`.
+
+    Returns:
+        `ds` with out of range pixels set to null.
+    """
     # first argument is not used
     tide_cutoff_min, tide_cutoff_max = tide_cutoffs(
         ds=None, tides_da=tides_lr, tide_centre=0.0
     )
 
-    tides_lr = tides_lr.sel(time=ds.time[ds.time.isin(tides_lr.time)])
-
-    # Now filter out tide times that are not in the ds
-    tides_lr = tides_lr.sel(time=tides_lr.time[tides_lr.time.isin(ds.time)])
+    # Keep only the times in both
+    shared_times = ds.time[ds.time.isin(tides_lr.time)]
+    tides_lr = tides_lr.sel(time=shared_times)
+    ds = ds.sel(time=shared_times)
 
     tide_bool_lr = (tides_lr >= tide_cutoff_min) & (tides_lr <= tide_cutoff_max)
 
-    ds = ds.sel(time=ds.time[ds.time.isin(tides_lr.time)])
     # Filter to times that have _any_ tides within the range.
     # (this will load lr data into memory)
     ds = ds.sel(time=tide_bool_lr.sum(dim=["x", "y"]) > 0)

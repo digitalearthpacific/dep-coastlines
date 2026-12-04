@@ -6,9 +6,8 @@ import requests
 from dea_tools.spatial import xr_vectorize
 from timezonefinder import TimezoneFinder
 
-from dep_coastlines.config import CURRENT_COASTLINES_OUTPUT
 from dep_coastlines.grid import buffered_grid
-from validation.util import make_tides, mean_tide_cutoffs
+from validation.util import CURRENT_COASTLINES_OUTPUT, make_tides, mean_tide_cutoffs
 
 VALID_AREAS_OUTPUT_DIR = Path("data/validation/valid_areas/nrcs_ortho")
 VALIDATION_LINES_OUTPUT_DIR = Path("data/validation/validation_lines/nrcs_ortho")

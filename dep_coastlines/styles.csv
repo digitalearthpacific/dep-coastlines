@@ -9832,8 +9832,8 @@ def my_form_open(dialog, layer, feature):
  </flags>
  <temporal durationUnit=""min"" startField="""" endField="""" fixedDuration=""0"" durationField="""" limitMode=""0"" startExpression="""" endExpression="""" enabled=""0"" mode=""0"" accumulate=""0"">
   <fixedRange>
-   <start></start>
-   <end></end>
+   <start/>
+   <end/>
   </fixedRange>
  </temporal>
  <elevation respectLayerSymbol=""1"" zoffset=""0"" symbology=""Line"" zscale=""1"" showMarkerSymbolInSurfacePlots=""0"" clamping=""Terrain"" extrusionEnabled=""0"" extrusion=""0"" binding=""Centroid"" type=""IndividualFeatures"">
@@ -10028,60 +10028,62 @@ def my_form_open(dialog, layer, feature):
  <renderer-v2 symbollevels=""0"" forceraster=""0"" referencescale=""-1"" enableorderby=""1"" type=""RuleRenderer"">
   <rules key=""{f8b56d8e-b8b8-4dae-9d6c-05872ea03437}"">
    <rule label=""Good quality shorelines"" key=""{47e5215c-d2c3-404d-8918-517715e585e7}"" filter="" &quot;certainty&quot; = 'good'"" symbol=""0"">
-    <rule label=""2000"" key=""{9a602931-3f2d-452c-adf5-e856207983b1}"" filter=""&quot;year&quot; = '2000'"" symbol=""1""/>
-    <rule label=""2001"" key=""{f66f6569-5a08-41cc-be86-a4543a5a6ce3}"" filter=""&quot;year&quot; = '2001'"" symbol=""2""/>
-    <rule label=""2002"" key=""{e87a9299-6bb6-47d7-b138-42f3693aa354}"" filter=""&quot;year&quot; = '2002'"" symbol=""3""/>
-    <rule label=""2003"" key=""{d0120a9c-65c8-448e-be9d-3c1e1fed15f8}"" filter=""&quot;year&quot; = '2003'"" symbol=""4""/>
-    <rule label=""2004"" key=""{f73ccb09-0b1c-450e-8162-59ea61b65dc2}"" filter=""&quot;year&quot; = '2004'"" symbol=""5""/>
-    <rule label=""2005"" key=""{12514c52-e580-4c0f-9ee2-a7b9f2e67b2f}"" filter=""&quot;year&quot; = '2005'"" symbol=""6""/>
-    <rule label=""2006"" key=""{722ae65f-33a2-4cad-a4ed-dc318dde3b9f}"" filter=""&quot;year&quot; = '2006'"" symbol=""7""/>
-    <rule label=""2007"" key=""{54024fa7-3980-499c-81e5-f7197bac44ca}"" filter=""&quot;year&quot; = '2007'"" symbol=""8""/>
-    <rule label=""2008"" key=""{281e020a-822e-429e-a6d2-eaae0ab9fc2a}"" filter=""&quot;year&quot; = '2008'"" symbol=""9""/>
-    <rule label=""2009"" key=""{a0c7ea33-ea09-405a-9b8f-01d3d77eb016}"" filter=""&quot;year&quot; = '2009'"" symbol=""10""/>
-    <rule label=""2010"" key=""{fbfc832e-e34f-45d1-8740-4231c99ed800}"" filter=""&quot;year&quot; = '2010'"" symbol=""11""/>
-    <rule label=""2011"" key=""{0999aa0e-aa48-472a-8d0c-7859ebb7aa4d}"" filter=""&quot;year&quot; = '2011'"" symbol=""12""/>
-    <rule label=""2012"" key=""{8633d581-da96-4a99-beb3-b4585aa6d571}"" filter=""&quot;year&quot; = '2012'"" symbol=""13""/>
-    <rule label=""2013"" key=""{0a1aec70-979f-43ba-bbcf-ea6572477476}"" filter=""&quot;year&quot; = '2013'"" symbol=""14""/>
-    <rule label=""2014"" key=""{d45b2771-d3eb-4fab-96e3-bf8160980300}"" filter=""&quot;year&quot; = '2014'"" symbol=""15""/>
-    <rule label=""2015"" key=""{39f35c5c-0396-4bbc-a540-bf392b3f8465}"" filter=""&quot;year&quot; = '2015'"" symbol=""16""/>
-    <rule label=""2016"" key=""{06769a17-1a7c-4269-90a1-11c799f050cc}"" filter=""&quot;year&quot; = '2016'"" symbol=""17""/>
-    <rule label=""2017"" key=""{4c4afba8-0f83-4920-be6d-0a336db63469}"" filter=""&quot;year&quot; = '2017'"" symbol=""18""/>
-    <rule label=""2018"" key=""{c5540d18-86df-468c-912c-5220de890053}"" filter=""&quot;year&quot; = '2018'"" symbol=""19""/>
-    <rule label=""2019"" key=""{aaa86ea5-e30b-4ab6-8670-72ee7f9d4f34}"" filter=""&quot;year&quot; = '2019'"" symbol=""20""/>
-    <rule label=""2020"" key=""{7826389b-4cc8-4750-82be-635ad539b8c2}"" filter=""&quot;year&quot; = '2020'"" symbol=""21""/>
-    <rule label=""2021"" key=""{9b5274d2-de2f-4b7e-8f37-dcf3527651f1}"" filter=""&quot;year&quot; = '2021'"" symbol=""22""/>
-    <rule label=""2022"" key=""{1a3d68cd-f36f-4dc2-8277-85953bd92797}"" filter=""&quot;year&quot; = '2022'"" symbol=""23""/>
-    <rule label=""2023"" key=""{6b8a4c31-3a59-4287-9f1b-15882c82db6e}"" filter=""&quot;year&quot; = '2023'"" symbol=""24""/>
-    <rule label=""2024"" key=""{9808532c-f010-44f3-91c4-df443dafb1ad}"" filter=""&quot;year&quot; = '2024'"" symbol=""25""/>
-    <rule label=""2025"" key=""{877f6195-7d36-4f76-88f9-d8ce9834aa36}"" filter=""&quot;year&quot; = '2025'"" symbol=""26""/>
+    <rule label=""1999"" key=""{993ac5b6-a223-43d5-afdc-3003d6ad2c22}"" filter=""&quot;year&quot; = '1999'"" symbol=""1""/>
+    <rule label=""2000"" key=""{9a602931-3f2d-452c-adf5-e856207983b1}"" filter=""&quot;year&quot; = '2000'"" symbol=""2""/>
+    <rule label=""2001"" key=""{f66f6569-5a08-41cc-be86-a4543a5a6ce3}"" filter=""&quot;year&quot; = '2001'"" symbol=""3""/>
+    <rule label=""2002"" key=""{e87a9299-6bb6-47d7-b138-42f3693aa354}"" filter=""&quot;year&quot; = '2002'"" symbol=""4""/>
+    <rule label=""2003"" key=""{d0120a9c-65c8-448e-be9d-3c1e1fed15f8}"" filter=""&quot;year&quot; = '2003'"" symbol=""5""/>
+    <rule label=""2004"" key=""{f73ccb09-0b1c-450e-8162-59ea61b65dc2}"" filter=""&quot;year&quot; = '2004'"" symbol=""6""/>
+    <rule label=""2005"" key=""{12514c52-e580-4c0f-9ee2-a7b9f2e67b2f}"" filter=""&quot;year&quot; = '2005'"" symbol=""7""/>
+    <rule label=""2006"" key=""{722ae65f-33a2-4cad-a4ed-dc318dde3b9f}"" filter=""&quot;year&quot; = '2006'"" symbol=""8""/>
+    <rule label=""2007"" key=""{54024fa7-3980-499c-81e5-f7197bac44ca}"" filter=""&quot;year&quot; = '2007'"" symbol=""9""/>
+    <rule label=""2008"" key=""{281e020a-822e-429e-a6d2-eaae0ab9fc2a}"" filter=""&quot;year&quot; = '2008'"" symbol=""10""/>
+    <rule label=""2009"" key=""{a0c7ea33-ea09-405a-9b8f-01d3d77eb016}"" filter=""&quot;year&quot; = '2009'"" symbol=""11""/>
+    <rule label=""2010"" key=""{fbfc832e-e34f-45d1-8740-4231c99ed800}"" filter=""&quot;year&quot; = '2010'"" symbol=""12""/>
+    <rule label=""2011"" key=""{0999aa0e-aa48-472a-8d0c-7859ebb7aa4d}"" filter=""&quot;year&quot; = '2011'"" symbol=""13""/>
+    <rule label=""2012"" key=""{8633d581-da96-4a99-beb3-b4585aa6d571}"" filter=""&quot;year&quot; = '2012'"" symbol=""14""/>
+    <rule label=""2013"" key=""{0a1aec70-979f-43ba-bbcf-ea6572477476}"" filter=""&quot;year&quot; = '2013'"" symbol=""15""/>
+    <rule label=""2014"" key=""{d45b2771-d3eb-4fab-96e3-bf8160980300}"" filter=""&quot;year&quot; = '2014'"" symbol=""16""/>
+    <rule label=""2015"" key=""{39f35c5c-0396-4bbc-a540-bf392b3f8465}"" filter=""&quot;year&quot; = '2015'"" symbol=""17""/>
+    <rule label=""2016"" key=""{06769a17-1a7c-4269-90a1-11c799f050cc}"" filter=""&quot;year&quot; = '2016'"" symbol=""18""/>
+    <rule label=""2017"" key=""{4c4afba8-0f83-4920-be6d-0a336db63469}"" filter=""&quot;year&quot; = '2017'"" symbol=""19""/>
+    <rule label=""2018"" key=""{c5540d18-86df-468c-912c-5220de890053}"" filter=""&quot;year&quot; = '2018'"" symbol=""20""/>
+    <rule label=""2019"" key=""{aaa86ea5-e30b-4ab6-8670-72ee7f9d4f34}"" filter=""&quot;year&quot; = '2019'"" symbol=""21""/>
+    <rule label=""2020"" key=""{7826389b-4cc8-4750-82be-635ad539b8c2}"" filter=""&quot;year&quot; = '2020'"" symbol=""22""/>
+    <rule label=""2021"" key=""{9b5274d2-de2f-4b7e-8f37-dcf3527651f1}"" filter=""&quot;year&quot; = '2021'"" symbol=""23""/>
+    <rule label=""2022"" key=""{1a3d68cd-f36f-4dc2-8277-85953bd92797}"" filter=""&quot;year&quot; = '2022'"" symbol=""24""/>
+    <rule label=""2023"" key=""{6b8a4c31-3a59-4287-9f1b-15882c82db6e}"" filter=""&quot;year&quot; = '2023'"" symbol=""25""/>
+    <rule label=""2024"" key=""{9808532c-f010-44f3-91c4-df443dafb1ad}"" filter=""&quot;year&quot; = '2024'"" symbol=""26""/>
+    <rule label=""2025"" key=""{877f6195-7d36-4f76-88f9-d8ce9834aa36}"" filter=""&quot;year&quot; = '2025'"" symbol=""27""/>
    </rule>
-   <rule label=""Low quality shorelines"" key=""{c40e7afa-b7f3-45a8-94ee-2fc9566aec0e}"" filter="" &quot;certainty&quot; != 'good'"" symbol=""27"">
-    <rule label=""2000"" key=""{75e4b5e1-5c20-4100-9e04-9e640a828a36}"" filter=""&quot;year&quot; = '2000'"" symbol=""28""/>
-    <rule label=""2001"" key=""{de6d36cb-c865-4aeb-bac2-98ec425c1d9c}"" filter=""&quot;year&quot; = '2001'"" symbol=""29""/>
-    <rule label=""2002"" key=""{c90bd5d5-c566-4a32-bc8f-0451256a11f5}"" filter=""&quot;year&quot; = '2002'"" symbol=""30""/>
-    <rule label=""2003"" key=""{7ac39241-c5cd-4146-855a-cf186716283c}"" filter=""&quot;year&quot; = '2003'"" symbol=""31""/>
-    <rule label=""2004"" key=""{27f6a7f4-3604-4061-b42d-6b94896d5401}"" filter=""&quot;year&quot; = '2004'"" symbol=""32""/>
-    <rule label=""2005"" key=""{11d58440-68a0-42a3-8440-d3127ec49416}"" filter=""&quot;year&quot; = '2005'"" symbol=""33""/>
-    <rule label=""2006"" key=""{cf44d904-41bb-4c24-9307-f1f0f77eb569}"" filter=""&quot;year&quot; = '2006'"" symbol=""34""/>
-    <rule label=""2007"" key=""{7d30b969-026c-40f7-961c-4236f1c2dd76}"" filter=""&quot;year&quot; = '2007'"" symbol=""35""/>
-    <rule label=""2008"" key=""{db9e8c56-d03b-404b-81f7-d8d6c39ee052}"" filter=""&quot;year&quot; = '2008'"" symbol=""36""/>
-    <rule label=""2009"" key=""{dd5d2eb1-ae2b-4b9d-9d28-e962676812bb}"" filter=""&quot;year&quot; = '2009'"" symbol=""37""/>
-    <rule label=""2010"" key=""{3e4d5be0-d6b2-41dd-afce-f60f0014b405}"" filter=""&quot;year&quot; = '2010'"" symbol=""38""/>
-    <rule label=""2011"" key=""{3dd7940a-51a1-474a-b5d8-1fc01278ec60}"" filter=""&quot;year&quot; = '2011'"" symbol=""39""/>
-    <rule label=""2012"" key=""{843f514e-373c-4a18-9360-5887aaa7565b}"" filter=""&quot;year&quot; = '2012'"" symbol=""40""/>
-    <rule label=""2013"" key=""{8c30e395-7fd8-4345-8f55-8d63a2849671}"" filter=""&quot;year&quot; = '2013'"" symbol=""41""/>
-    <rule label=""2014"" key=""{b8505610-ab14-4fe9-b780-51346c6aa363}"" filter=""&quot;year&quot; = '2014'"" symbol=""42""/>
-    <rule label=""2015"" key=""{cf03dea2-146b-4746-a7a1-0797a2da1a58}"" filter=""&quot;year&quot; = '2015'"" symbol=""43""/>
-    <rule label=""2016"" key=""{b0c86041-dfe5-4658-be6c-15918f134f4a}"" filter=""&quot;year&quot; = '2016'"" symbol=""44""/>
-    <rule label=""2017"" key=""{da30bba4-c14d-4c8e-88f9-280bdb61a977}"" filter=""&quot;year&quot; = '2017'"" symbol=""45""/>
-    <rule label=""2018"" key=""{202f1358-bf3e-4c3a-b2e0-700719efb285}"" filter=""&quot;year&quot; = '2018'"" symbol=""46""/>
-    <rule label=""2019"" key=""{c3633b50-8a43-42fc-8d4b-d5e1b645a889}"" filter=""&quot;year&quot; = '2019'"" symbol=""47""/>
-    <rule label=""2020"" key=""{8d099239-43b6-43f0-9f31-2367272dde9f}"" filter=""&quot;year&quot; = '2020'"" symbol=""48""/>
-    <rule label=""2021"" key=""{509cb42b-b99f-4162-a3d3-1059c3cb5ee2}"" filter=""&quot;year&quot; = '2021'"" symbol=""49""/>
-    <rule label=""2022"" key=""{657c755c-1621-4d04-87ba-3ed2882478f3}"" filter=""&quot;year&quot; = '2022'"" symbol=""50""/>
-    <rule label=""2023"" key=""{e8efb4eb-da91-47d8-a173-7849174d52bc}"" filter=""&quot;year&quot; = '2023'"" symbol=""51""/>
-    <rule label=""2024"" key=""{27d83981-925e-4de7-ba22-ab07733e28b5}"" filter=""&quot;year&quot; = '2024'"" symbol=""52""/>
-    <rule label=""2025"" key=""{ba0b50e3-ff2e-4197-a0c6-9cf2c6da3a8f}"" filter=""&quot;year&quot; = '2025'"" symbol=""53""/>
+   <rule label=""Low quality shorelines"" key=""{c40e7afa-b7f3-45a8-94ee-2fc9566aec0e}"" filter="" &quot;certainty&quot; != 'good'"" symbol=""28"">
+    <rule label=""1999"" key=""{d0930945-6ba0-4c1d-b314-4f40f050694b}"" filter=""&quot;year&quot; = '1999'"" symbol=""29""/>
+    <rule label=""2000"" key=""{75e4b5e1-5c20-4100-9e04-9e640a828a36}"" filter=""&quot;year&quot; = '2000'"" symbol=""30""/>
+    <rule label=""2001"" key=""{de6d36cb-c865-4aeb-bac2-98ec425c1d9c}"" filter=""&quot;year&quot; = '2001'"" symbol=""31""/>
+    <rule label=""2002"" key=""{c90bd5d5-c566-4a32-bc8f-0451256a11f5}"" filter=""&quot;year&quot; = '2002'"" symbol=""32""/>
+    <rule label=""2003"" key=""{7ac39241-c5cd-4146-855a-cf186716283c}"" filter=""&quot;year&quot; = '2003'"" symbol=""33""/>
+    <rule label=""2004"" key=""{27f6a7f4-3604-4061-b42d-6b94896d5401}"" filter=""&quot;year&quot; = '2004'"" symbol=""34""/>
+    <rule label=""2005"" key=""{11d58440-68a0-42a3-8440-d3127ec49416}"" filter=""&quot;year&quot; = '2005'"" symbol=""35""/>
+    <rule label=""2006"" key=""{cf44d904-41bb-4c24-9307-f1f0f77eb569}"" filter=""&quot;year&quot; = '2006'"" symbol=""36""/>
+    <rule label=""2007"" key=""{7d30b969-026c-40f7-961c-4236f1c2dd76}"" filter=""&quot;year&quot; = '2007'"" symbol=""37""/>
+    <rule label=""2008"" key=""{db9e8c56-d03b-404b-81f7-d8d6c39ee052}"" filter=""&quot;year&quot; = '2008'"" symbol=""38""/>
+    <rule label=""2009"" key=""{dd5d2eb1-ae2b-4b9d-9d28-e962676812bb}"" filter=""&quot;year&quot; = '2009'"" symbol=""39""/>
+    <rule label=""2010"" key=""{3e4d5be0-d6b2-41dd-afce-f60f0014b405}"" filter=""&quot;year&quot; = '2010'"" symbol=""40""/>
+    <rule label=""2011"" key=""{3dd7940a-51a1-474a-b5d8-1fc01278ec60}"" filter=""&quot;year&quot; = '2011'"" symbol=""41""/>
+    <rule label=""2012"" key=""{843f514e-373c-4a18-9360-5887aaa7565b}"" filter=""&quot;year&quot; = '2012'"" symbol=""42""/>
+    <rule label=""2013"" key=""{8c30e395-7fd8-4345-8f55-8d63a2849671}"" filter=""&quot;year&quot; = '2013'"" symbol=""43""/>
+    <rule label=""2014"" key=""{b8505610-ab14-4fe9-b780-51346c6aa363}"" filter=""&quot;year&quot; = '2014'"" symbol=""44""/>
+    <rule label=""2015"" key=""{cf03dea2-146b-4746-a7a1-0797a2da1a58}"" filter=""&quot;year&quot; = '2015'"" symbol=""45""/>
+    <rule label=""2016"" key=""{b0c86041-dfe5-4658-be6c-15918f134f4a}"" filter=""&quot;year&quot; = '2016'"" symbol=""46""/>
+    <rule label=""2017"" key=""{da30bba4-c14d-4c8e-88f9-280bdb61a977}"" filter=""&quot;year&quot; = '2017'"" symbol=""47""/>
+    <rule label=""2018"" key=""{202f1358-bf3e-4c3a-b2e0-700719efb285}"" filter=""&quot;year&quot; = '2018'"" symbol=""48""/>
+    <rule label=""2019"" key=""{c3633b50-8a43-42fc-8d4b-d5e1b645a889}"" filter=""&quot;year&quot; = '2019'"" symbol=""49""/>
+    <rule label=""2020"" key=""{8d099239-43b6-43f0-9f31-2367272dde9f}"" filter=""&quot;year&quot; = '2020'"" symbol=""50""/>
+    <rule label=""2021"" key=""{509cb42b-b99f-4162-a3d3-1059c3cb5ee2}"" filter=""&quot;year&quot; = '2021'"" symbol=""51""/>
+    <rule label=""2022"" key=""{657c755c-1621-4d04-87ba-3ed2882478f3}"" filter=""&quot;year&quot; = '2022'"" symbol=""52""/>
+    <rule label=""2023"" key=""{e8efb4eb-da91-47d8-a173-7849174d52bc}"" filter=""&quot;year&quot; = '2023'"" symbol=""53""/>
+    <rule label=""2024"" key=""{27d83981-925e-4de7-ba22-ab07733e28b5}"" filter=""&quot;year&quot; = '2024'"" symbol=""54""/>
+    <rule label=""2025"" key=""{ba0b50e3-ff2e-4197-a0c6-9cf2c6da3a8f}"" filter=""&quot;year&quot; = '2025'"" symbol=""55""/>
    </rule>
   </rules>
   <symbols>
@@ -10253,7 +10255,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""4,3,22,255"" name=""line_color"" type=""QString""/>
+      <Option value=""4,3,21,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10281,7 +10283,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""4,3,22,255""/>
+     <prop k=""line_color"" v=""4,3,21,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10327,7 +10329,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""15,9,45,255"" name=""line_color"" type=""QString""/>
+      <Option value=""14,9,43,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10355,7 +10357,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""15,9,45,255""/>
+     <prop k=""line_color"" v=""14,9,43,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10401,7 +10403,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""29,12,69,255"" name=""line_color"" type=""QString""/>
+      <Option value=""27,12,66,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10429,7 +10431,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""29,12,69,255""/>
+     <prop k=""line_color"" v=""27,12,66,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10475,7 +10477,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""46,10,90,255"" name=""line_color"" type=""QString""/>
+      <Option value=""43,10,87,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10503,7 +10505,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""46,10,90,255""/>
+     <prop k=""line_color"" v=""43,10,87,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10549,7 +10551,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""65,9,103,255"" name=""line_color"" type=""QString""/>
+      <Option value=""61,9,100,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10577,7 +10579,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""65,9,103,255""/>
+     <prop k=""line_color"" v=""61,9,100,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10623,7 +10625,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""82,14,108,255"" name=""line_color"" type=""QString""/>
+      <Option value=""78,13,107,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10651,7 +10653,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""82,14,108,255""/>
+     <prop k=""line_color"" v=""78,13,107,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10697,7 +10699,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""98,20,110,255"" name=""line_color"" type=""QString""/>
+      <Option value=""94,18,109,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10725,7 +10727,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""98,20,110,255""/>
+     <prop k=""line_color"" v=""94,18,109,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10771,7 +10773,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""114,25,109,255"" name=""line_color"" type=""QString""/>
+      <Option value=""109,23,109,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10799,7 +10801,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""114,25,109,255""/>
+     <prop k=""line_color"" v=""109,23,109,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10845,7 +10847,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""131,32,107,255"" name=""line_color"" type=""QString""/>
+      <Option value=""125,30,108,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10873,7 +10875,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""131,32,107,255""/>
+     <prop k=""line_color"" v=""125,30,108,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10919,7 +10921,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""147,37,103,255"" name=""line_color"" type=""QString""/>
+      <Option value=""141,35,105,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -10947,7 +10949,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""147,37,103,255""/>
+     <prop k=""line_color"" v=""141,35,105,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -10993,7 +10995,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""163,43,97,255"" name=""line_color"" type=""QString""/>
+      <Option value=""156,40,100,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11021,7 +11023,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""163,43,97,255""/>
+     <prop k=""line_color"" v=""156,40,100,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11067,7 +11069,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""178,50,89,255"" name=""line_color"" type=""QString""/>
+      <Option value=""171,47,93,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11095,7 +11097,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""178,50,89,255""/>
+     <prop k=""line_color"" v=""171,47,93,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11141,7 +11143,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""194,59,79,255"" name=""line_color"" type=""QString""/>
+      <Option value=""186,54,84,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11169,7 +11171,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""194,59,79,255""/>
+     <prop k=""line_color"" v=""186,54,84,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11215,7 +11217,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""208,69,68,255"" name=""line_color"" type=""QString""/>
+      <Option value=""200,64,74,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11243,7 +11245,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""208,69,68,255""/>
+     <prop k=""line_color"" v=""200,64,74,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11289,7 +11291,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""220,80,57,255"" name=""line_color"" type=""QString""/>
+      <Option value=""213,74,63,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11317,7 +11319,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""220,80,57,255""/>
+     <prop k=""line_color"" v=""213,74,63,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11363,7 +11365,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""230,94,45,255"" name=""line_color"" type=""QString""/>
+      <Option value=""224,85,52,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11391,7 +11393,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""230,94,45,255""/>
+     <prop k=""line_color"" v=""224,85,52,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11437,7 +11439,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""240,111,31,255"" name=""line_color"" type=""QString""/>
+      <Option value=""233,100,40,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11465,7 +11467,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""240,111,31,255""/>
+     <prop k=""line_color"" v=""233,100,40,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11511,7 +11513,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""246,128,18,255"" name=""line_color"" type=""QString""/>
+      <Option value=""242,116,27,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11539,7 +11541,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""246,128,18,255""/>
+     <prop k=""line_color"" v=""242,116,27,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11585,7 +11587,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""250,145,7,255"" name=""line_color"" type=""QString""/>
+      <Option value=""247,133,15,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11613,7 +11615,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""250,145,7,255""/>
+     <prop k=""line_color"" v=""247,133,15,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11659,7 +11661,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""251,164,10,255"" name=""line_color"" type=""QString""/>
+      <Option value=""250,149,8,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11687,7 +11689,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""251,164,10,255""/>
+     <prop k=""line_color"" v=""250,149,8,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11733,7 +11735,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""251,185,30,255"" name=""line_color"" type=""QString""/>
+      <Option value=""251,168,14,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11761,7 +11763,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""251,185,30,255""/>
+     <prop k=""line_color"" v=""251,168,14,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11807,7 +11809,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""248,205,55,255"" name=""line_color"" type=""QString""/>
+      <Option value=""251,188,34,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11835,7 +11837,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""248,205,55,255""/>
+     <prop k=""line_color"" v=""251,188,34,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11881,7 +11883,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""243,224,86,255"" name=""line_color"" type=""QString""/>
+      <Option value=""247,207,59,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11909,7 +11911,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""243,224,86,255""/>
+     <prop k=""line_color"" v=""247,207,59,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -11955,7 +11957,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""241,242,125,255"" name=""line_color"" type=""QString""/>
+      <Option value=""243,225,89,255"" name=""line_color"" type=""QString""/>
       <Option value=""solid"" name=""line_style"" type=""QString""/>
       <Option value=""0.66"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -11983,7 +11985,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""241,242,125,255""/>
+     <prop k=""line_color"" v=""243,225,89,255""/>
      <prop k=""line_style"" v=""solid""/>
      <prop k=""line_width"" v=""0.66""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12010,6 +12012,80 @@ def my_form_open(dialog, layer, feature):
     </layer>
    </symbol>
    <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""26"" type=""line"" alpha=""1"">
+    <data_defined_properties>
+     <Option type=""Map"">
+      <Option value="""" name=""name"" type=""QString""/>
+      <Option name=""properties""/>
+      <Option value=""collection"" name=""type"" type=""QString""/>
+     </Option>
+    </data_defined_properties>
+    <layer locked=""0"" pass=""0"" class=""SimpleLine"" enabled=""1"">
+     <Option type=""Map"">
+      <Option value=""0"" name=""align_dash_pattern"" type=""QString""/>
+      <Option value=""square"" name=""capstyle"" type=""QString""/>
+      <Option value=""5;2"" name=""customdash"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""customdash_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""customdash_unit"" type=""QString""/>
+      <Option value=""0"" name=""dash_pattern_offset"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""dash_pattern_offset_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
+      <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
+      <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
+      <Option value=""241,242,127,255"" name=""line_color"" type=""QString""/>
+      <Option value=""solid"" name=""line_style"" type=""QString""/>
+      <Option value=""0.66"" name=""line_width"" type=""QString""/>
+      <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
+      <Option value=""0"" name=""offset"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""offset_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""offset_unit"" type=""QString""/>
+      <Option value=""0"" name=""ring_filter"" type=""QString""/>
+      <Option value=""0"" name=""trim_distance_end"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""trim_distance_end_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""trim_distance_end_unit"" type=""QString""/>
+      <Option value=""0"" name=""trim_distance_start"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""trim_distance_start_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""trim_distance_start_unit"" type=""QString""/>
+      <Option value=""0"" name=""tweak_dash_pattern_on_corners"" type=""QString""/>
+      <Option value=""0"" name=""use_custom_dash"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""width_map_unit_scale"" type=""QString""/>
+     </Option>
+     <prop k=""align_dash_pattern"" v=""0""/>
+     <prop k=""capstyle"" v=""square""/>
+     <prop k=""customdash"" v=""5;2""/>
+     <prop k=""customdash_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""customdash_unit"" v=""MM""/>
+     <prop k=""dash_pattern_offset"" v=""0""/>
+     <prop k=""dash_pattern_offset_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""dash_pattern_offset_unit"" v=""MM""/>
+     <prop k=""draw_inside_polygon"" v=""0""/>
+     <prop k=""joinstyle"" v=""bevel""/>
+     <prop k=""line_color"" v=""241,242,127,255""/>
+     <prop k=""line_style"" v=""solid""/>
+     <prop k=""line_width"" v=""0.66""/>
+     <prop k=""line_width_unit"" v=""MM""/>
+     <prop k=""offset"" v=""0""/>
+     <prop k=""offset_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""offset_unit"" v=""MM""/>
+     <prop k=""ring_filter"" v=""0""/>
+     <prop k=""trim_distance_end"" v=""0""/>
+     <prop k=""trim_distance_end_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""trim_distance_end_unit"" v=""MM""/>
+     <prop k=""trim_distance_start"" v=""0""/>
+     <prop k=""trim_distance_start_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""trim_distance_start_unit"" v=""MM""/>
+     <prop k=""tweak_dash_pattern_on_corners"" v=""0""/>
+     <prop k=""use_custom_dash"" v=""0""/>
+     <prop k=""width_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <data_defined_properties>
+      <Option type=""Map"">
+       <Option value="""" name=""name"" type=""QString""/>
+       <Option name=""properties""/>
+       <Option value=""collection"" name=""type"" type=""QString""/>
+      </Option>
+     </data_defined_properties>
+    </layer>
+   </symbol>
+   <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""27"" type=""line"" alpha=""1"">
     <data_defined_properties>
      <Option type=""Map"">
       <Option value="""" name=""name"" type=""QString""/>
@@ -12083,7 +12159,7 @@ def my_form_open(dialog, layer, feature):
      </data_defined_properties>
     </layer>
    </symbol>
-   <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""27"" type=""line"" alpha=""0"">
+   <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""28"" type=""line"" alpha=""0"">
     <data_defined_properties>
      <Option type=""Map"">
       <Option value="""" name=""name"" type=""QString""/>
@@ -12157,7 +12233,7 @@ def my_form_open(dialog, layer, feature):
      </data_defined_properties>
     </layer>
    </symbol>
-   <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""28"" type=""line"" alpha=""1"">
+   <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""29"" type=""line"" alpha=""1"">
     <data_defined_properties>
      <Option type=""Map"">
       <Option value="""" name=""name"" type=""QString""/>
@@ -12231,80 +12307,6 @@ def my_form_open(dialog, layer, feature):
      </data_defined_properties>
     </layer>
    </symbol>
-   <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""29"" type=""line"" alpha=""1"">
-    <data_defined_properties>
-     <Option type=""Map"">
-      <Option value="""" name=""name"" type=""QString""/>
-      <Option name=""properties""/>
-      <Option value=""collection"" name=""type"" type=""QString""/>
-     </Option>
-    </data_defined_properties>
-    <layer locked=""0"" pass=""0"" class=""SimpleLine"" enabled=""1"">
-     <Option type=""Map"">
-      <Option value=""0"" name=""align_dash_pattern"" type=""QString""/>
-      <Option value=""square"" name=""capstyle"" type=""QString""/>
-      <Option value=""5;2"" name=""customdash"" type=""QString""/>
-      <Option value=""3x:0,0,0,0,0,0"" name=""customdash_map_unit_scale"" type=""QString""/>
-      <Option value=""MM"" name=""customdash_unit"" type=""QString""/>
-      <Option value=""0"" name=""dash_pattern_offset"" type=""QString""/>
-      <Option value=""3x:0,0,0,0,0,0"" name=""dash_pattern_offset_map_unit_scale"" type=""QString""/>
-      <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
-      <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
-      <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""4,3,22,255"" name=""line_color"" type=""QString""/>
-      <Option value=""dash"" name=""line_style"" type=""QString""/>
-      <Option value=""0.4"" name=""line_width"" type=""QString""/>
-      <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
-      <Option value=""0"" name=""offset"" type=""QString""/>
-      <Option value=""3x:0,0,0,0,0,0"" name=""offset_map_unit_scale"" type=""QString""/>
-      <Option value=""MM"" name=""offset_unit"" type=""QString""/>
-      <Option value=""0"" name=""ring_filter"" type=""QString""/>
-      <Option value=""0"" name=""trim_distance_end"" type=""QString""/>
-      <Option value=""3x:0,0,0,0,0,0"" name=""trim_distance_end_map_unit_scale"" type=""QString""/>
-      <Option value=""MM"" name=""trim_distance_end_unit"" type=""QString""/>
-      <Option value=""0"" name=""trim_distance_start"" type=""QString""/>
-      <Option value=""3x:0,0,0,0,0,0"" name=""trim_distance_start_map_unit_scale"" type=""QString""/>
-      <Option value=""MM"" name=""trim_distance_start_unit"" type=""QString""/>
-      <Option value=""0"" name=""tweak_dash_pattern_on_corners"" type=""QString""/>
-      <Option value=""0"" name=""use_custom_dash"" type=""QString""/>
-      <Option value=""3x:0,0,0,0,0,0"" name=""width_map_unit_scale"" type=""QString""/>
-     </Option>
-     <prop k=""align_dash_pattern"" v=""0""/>
-     <prop k=""capstyle"" v=""square""/>
-     <prop k=""customdash"" v=""5;2""/>
-     <prop k=""customdash_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
-     <prop k=""customdash_unit"" v=""MM""/>
-     <prop k=""dash_pattern_offset"" v=""0""/>
-     <prop k=""dash_pattern_offset_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
-     <prop k=""dash_pattern_offset_unit"" v=""MM""/>
-     <prop k=""draw_inside_polygon"" v=""0""/>
-     <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""4,3,22,255""/>
-     <prop k=""line_style"" v=""dash""/>
-     <prop k=""line_width"" v=""0.4""/>
-     <prop k=""line_width_unit"" v=""MM""/>
-     <prop k=""offset"" v=""0""/>
-     <prop k=""offset_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
-     <prop k=""offset_unit"" v=""MM""/>
-     <prop k=""ring_filter"" v=""0""/>
-     <prop k=""trim_distance_end"" v=""0""/>
-     <prop k=""trim_distance_end_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
-     <prop k=""trim_distance_end_unit"" v=""MM""/>
-     <prop k=""trim_distance_start"" v=""0""/>
-     <prop k=""trim_distance_start_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
-     <prop k=""trim_distance_start_unit"" v=""MM""/>
-     <prop k=""tweak_dash_pattern_on_corners"" v=""0""/>
-     <prop k=""use_custom_dash"" v=""0""/>
-     <prop k=""width_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
-     <data_defined_properties>
-      <Option type=""Map"">
-       <Option value="""" name=""name"" type=""QString""/>
-       <Option name=""properties""/>
-       <Option value=""collection"" name=""type"" type=""QString""/>
-      </Option>
-     </data_defined_properties>
-    </layer>
-   </symbol>
    <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""30"" type=""line"" alpha=""1"">
     <data_defined_properties>
      <Option type=""Map"">
@@ -12325,7 +12327,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""15,9,45,255"" name=""line_color"" type=""QString""/>
+      <Option value=""4,3,21,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -12353,7 +12355,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""15,9,45,255""/>
+     <prop k=""line_color"" v=""4,3,21,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12399,7 +12401,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""29,12,69,255"" name=""line_color"" type=""QString""/>
+      <Option value=""14,9,43,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -12427,7 +12429,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""29,12,69,255""/>
+     <prop k=""line_color"" v=""14,9,43,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12473,7 +12475,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""46,10,90,255"" name=""line_color"" type=""QString""/>
+      <Option value=""27,12,66,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -12501,7 +12503,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""46,10,90,255""/>
+     <prop k=""line_color"" v=""27,12,66,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12547,7 +12549,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""65,9,103,255"" name=""line_color"" type=""QString""/>
+      <Option value=""43,10,87,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -12575,7 +12577,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""65,9,103,255""/>
+     <prop k=""line_color"" v=""43,10,87,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12621,7 +12623,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""82,14,108,255"" name=""line_color"" type=""QString""/>
+      <Option value=""61,9,100,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -12649,7 +12651,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""82,14,108,255""/>
+     <prop k=""line_color"" v=""61,9,100,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12695,7 +12697,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""98,20,110,255"" name=""line_color"" type=""QString""/>
+      <Option value=""78,13,107,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -12723,7 +12725,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""98,20,110,255""/>
+     <prop k=""line_color"" v=""78,13,107,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12769,7 +12771,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""114,25,109,255"" name=""line_color"" type=""QString""/>
+      <Option value=""94,18,109,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -12797,7 +12799,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""114,25,109,255""/>
+     <prop k=""line_color"" v=""94,18,109,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12843,7 +12845,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""131,32,107,255"" name=""line_color"" type=""QString""/>
+      <Option value=""109,23,109,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -12871,7 +12873,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""131,32,107,255""/>
+     <prop k=""line_color"" v=""109,23,109,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12917,7 +12919,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""147,37,103,255"" name=""line_color"" type=""QString""/>
+      <Option value=""125,30,108,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -12945,7 +12947,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""147,37,103,255""/>
+     <prop k=""line_color"" v=""125,30,108,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -12991,7 +12993,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""163,43,97,255"" name=""line_color"" type=""QString""/>
+      <Option value=""141,35,105,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13019,7 +13021,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""163,43,97,255""/>
+     <prop k=""line_color"" v=""141,35,105,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13065,7 +13067,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""178,50,89,255"" name=""line_color"" type=""QString""/>
+      <Option value=""156,40,100,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13093,7 +13095,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""178,50,89,255""/>
+     <prop k=""line_color"" v=""156,40,100,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13139,7 +13141,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""194,59,79,255"" name=""line_color"" type=""QString""/>
+      <Option value=""171,47,93,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13167,7 +13169,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""194,59,79,255""/>
+     <prop k=""line_color"" v=""171,47,93,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13213,7 +13215,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""208,69,68,255"" name=""line_color"" type=""QString""/>
+      <Option value=""186,54,84,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13241,7 +13243,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""208,69,68,255""/>
+     <prop k=""line_color"" v=""186,54,84,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13287,7 +13289,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""220,80,57,255"" name=""line_color"" type=""QString""/>
+      <Option value=""200,64,74,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13315,7 +13317,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""220,80,57,255""/>
+     <prop k=""line_color"" v=""200,64,74,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13361,7 +13363,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""230,94,45,255"" name=""line_color"" type=""QString""/>
+      <Option value=""213,74,63,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13389,7 +13391,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""230,94,45,255""/>
+     <prop k=""line_color"" v=""213,74,63,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13435,7 +13437,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""240,111,31,255"" name=""line_color"" type=""QString""/>
+      <Option value=""224,85,52,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13463,7 +13465,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""240,111,31,255""/>
+     <prop k=""line_color"" v=""224,85,52,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13509,7 +13511,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""246,128,18,255"" name=""line_color"" type=""QString""/>
+      <Option value=""233,100,40,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13537,7 +13539,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""246,128,18,255""/>
+     <prop k=""line_color"" v=""233,100,40,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13583,7 +13585,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""250,145,7,255"" name=""line_color"" type=""QString""/>
+      <Option value=""242,116,27,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13611,7 +13613,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""250,145,7,255""/>
+     <prop k=""line_color"" v=""242,116,27,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13657,7 +13659,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""251,164,10,255"" name=""line_color"" type=""QString""/>
+      <Option value=""247,133,15,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13685,7 +13687,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""251,164,10,255""/>
+     <prop k=""line_color"" v=""247,133,15,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13731,7 +13733,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""251,185,30,255"" name=""line_color"" type=""QString""/>
+      <Option value=""250,149,8,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13759,7 +13761,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""251,185,30,255""/>
+     <prop k=""line_color"" v=""250,149,8,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13805,7 +13807,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""248,205,55,255"" name=""line_color"" type=""QString""/>
+      <Option value=""251,168,14,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13833,7 +13835,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""248,205,55,255""/>
+     <prop k=""line_color"" v=""251,168,14,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13879,7 +13881,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""243,224,86,255"" name=""line_color"" type=""QString""/>
+      <Option value=""251,188,34,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13907,7 +13909,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""243,224,86,255""/>
+     <prop k=""line_color"" v=""251,188,34,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -13953,7 +13955,7 @@ def my_form_open(dialog, layer, feature):
       <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
       <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
       <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
-      <Option value=""241,242,125,255"" name=""line_color"" type=""QString""/>
+      <Option value=""247,207,59,255"" name=""line_color"" type=""QString""/>
       <Option value=""dash"" name=""line_style"" type=""QString""/>
       <Option value=""0.4"" name=""line_width"" type=""QString""/>
       <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
@@ -13981,7 +13983,7 @@ def my_form_open(dialog, layer, feature):
      <prop k=""dash_pattern_offset_unit"" v=""MM""/>
      <prop k=""draw_inside_polygon"" v=""0""/>
      <prop k=""joinstyle"" v=""bevel""/>
-     <prop k=""line_color"" v=""241,242,125,255""/>
+     <prop k=""line_color"" v=""247,207,59,255""/>
      <prop k=""line_style"" v=""dash""/>
      <prop k=""line_width"" v=""0.4""/>
      <prop k=""line_width_unit"" v=""MM""/>
@@ -14008,6 +14010,154 @@ def my_form_open(dialog, layer, feature):
     </layer>
    </symbol>
    <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""53"" type=""line"" alpha=""1"">
+    <data_defined_properties>
+     <Option type=""Map"">
+      <Option value="""" name=""name"" type=""QString""/>
+      <Option name=""properties""/>
+      <Option value=""collection"" name=""type"" type=""QString""/>
+     </Option>
+    </data_defined_properties>
+    <layer locked=""0"" pass=""0"" class=""SimpleLine"" enabled=""1"">
+     <Option type=""Map"">
+      <Option value=""0"" name=""align_dash_pattern"" type=""QString""/>
+      <Option value=""square"" name=""capstyle"" type=""QString""/>
+      <Option value=""5;2"" name=""customdash"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""customdash_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""customdash_unit"" type=""QString""/>
+      <Option value=""0"" name=""dash_pattern_offset"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""dash_pattern_offset_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
+      <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
+      <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
+      <Option value=""243,225,89,255"" name=""line_color"" type=""QString""/>
+      <Option value=""dash"" name=""line_style"" type=""QString""/>
+      <Option value=""0.4"" name=""line_width"" type=""QString""/>
+      <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
+      <Option value=""0"" name=""offset"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""offset_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""offset_unit"" type=""QString""/>
+      <Option value=""0"" name=""ring_filter"" type=""QString""/>
+      <Option value=""0"" name=""trim_distance_end"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""trim_distance_end_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""trim_distance_end_unit"" type=""QString""/>
+      <Option value=""0"" name=""trim_distance_start"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""trim_distance_start_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""trim_distance_start_unit"" type=""QString""/>
+      <Option value=""0"" name=""tweak_dash_pattern_on_corners"" type=""QString""/>
+      <Option value=""0"" name=""use_custom_dash"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""width_map_unit_scale"" type=""QString""/>
+     </Option>
+     <prop k=""align_dash_pattern"" v=""0""/>
+     <prop k=""capstyle"" v=""square""/>
+     <prop k=""customdash"" v=""5;2""/>
+     <prop k=""customdash_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""customdash_unit"" v=""MM""/>
+     <prop k=""dash_pattern_offset"" v=""0""/>
+     <prop k=""dash_pattern_offset_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""dash_pattern_offset_unit"" v=""MM""/>
+     <prop k=""draw_inside_polygon"" v=""0""/>
+     <prop k=""joinstyle"" v=""bevel""/>
+     <prop k=""line_color"" v=""243,225,89,255""/>
+     <prop k=""line_style"" v=""dash""/>
+     <prop k=""line_width"" v=""0.4""/>
+     <prop k=""line_width_unit"" v=""MM""/>
+     <prop k=""offset"" v=""0""/>
+     <prop k=""offset_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""offset_unit"" v=""MM""/>
+     <prop k=""ring_filter"" v=""0""/>
+     <prop k=""trim_distance_end"" v=""0""/>
+     <prop k=""trim_distance_end_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""trim_distance_end_unit"" v=""MM""/>
+     <prop k=""trim_distance_start"" v=""0""/>
+     <prop k=""trim_distance_start_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""trim_distance_start_unit"" v=""MM""/>
+     <prop k=""tweak_dash_pattern_on_corners"" v=""0""/>
+     <prop k=""use_custom_dash"" v=""0""/>
+     <prop k=""width_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <data_defined_properties>
+      <Option type=""Map"">
+       <Option value="""" name=""name"" type=""QString""/>
+       <Option name=""properties""/>
+       <Option value=""collection"" name=""type"" type=""QString""/>
+      </Option>
+     </data_defined_properties>
+    </layer>
+   </symbol>
+   <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""54"" type=""line"" alpha=""1"">
+    <data_defined_properties>
+     <Option type=""Map"">
+      <Option value="""" name=""name"" type=""QString""/>
+      <Option name=""properties""/>
+      <Option value=""collection"" name=""type"" type=""QString""/>
+     </Option>
+    </data_defined_properties>
+    <layer locked=""0"" pass=""0"" class=""SimpleLine"" enabled=""1"">
+     <Option type=""Map"">
+      <Option value=""0"" name=""align_dash_pattern"" type=""QString""/>
+      <Option value=""square"" name=""capstyle"" type=""QString""/>
+      <Option value=""5;2"" name=""customdash"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""customdash_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""customdash_unit"" type=""QString""/>
+      <Option value=""0"" name=""dash_pattern_offset"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""dash_pattern_offset_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""dash_pattern_offset_unit"" type=""QString""/>
+      <Option value=""0"" name=""draw_inside_polygon"" type=""QString""/>
+      <Option value=""bevel"" name=""joinstyle"" type=""QString""/>
+      <Option value=""241,242,127,255"" name=""line_color"" type=""QString""/>
+      <Option value=""dash"" name=""line_style"" type=""QString""/>
+      <Option value=""0.4"" name=""line_width"" type=""QString""/>
+      <Option value=""MM"" name=""line_width_unit"" type=""QString""/>
+      <Option value=""0"" name=""offset"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""offset_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""offset_unit"" type=""QString""/>
+      <Option value=""0"" name=""ring_filter"" type=""QString""/>
+      <Option value=""0"" name=""trim_distance_end"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""trim_distance_end_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""trim_distance_end_unit"" type=""QString""/>
+      <Option value=""0"" name=""trim_distance_start"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""trim_distance_start_map_unit_scale"" type=""QString""/>
+      <Option value=""MM"" name=""trim_distance_start_unit"" type=""QString""/>
+      <Option value=""0"" name=""tweak_dash_pattern_on_corners"" type=""QString""/>
+      <Option value=""0"" name=""use_custom_dash"" type=""QString""/>
+      <Option value=""3x:0,0,0,0,0,0"" name=""width_map_unit_scale"" type=""QString""/>
+     </Option>
+     <prop k=""align_dash_pattern"" v=""0""/>
+     <prop k=""capstyle"" v=""square""/>
+     <prop k=""customdash"" v=""5;2""/>
+     <prop k=""customdash_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""customdash_unit"" v=""MM""/>
+     <prop k=""dash_pattern_offset"" v=""0""/>
+     <prop k=""dash_pattern_offset_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""dash_pattern_offset_unit"" v=""MM""/>
+     <prop k=""draw_inside_polygon"" v=""0""/>
+     <prop k=""joinstyle"" v=""bevel""/>
+     <prop k=""line_color"" v=""241,242,127,255""/>
+     <prop k=""line_style"" v=""dash""/>
+     <prop k=""line_width"" v=""0.4""/>
+     <prop k=""line_width_unit"" v=""MM""/>
+     <prop k=""offset"" v=""0""/>
+     <prop k=""offset_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""offset_unit"" v=""MM""/>
+     <prop k=""ring_filter"" v=""0""/>
+     <prop k=""trim_distance_end"" v=""0""/>
+     <prop k=""trim_distance_end_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""trim_distance_end_unit"" v=""MM""/>
+     <prop k=""trim_distance_start"" v=""0""/>
+     <prop k=""trim_distance_start_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <prop k=""trim_distance_start_unit"" v=""MM""/>
+     <prop k=""tweak_dash_pattern_on_corners"" v=""0""/>
+     <prop k=""use_custom_dash"" v=""0""/>
+     <prop k=""width_map_unit_scale"" v=""3x:0,0,0,0,0,0""/>
+     <data_defined_properties>
+      <Option type=""Map"">
+       <Option value="""" name=""name"" type=""QString""/>
+       <Option name=""properties""/>
+       <Option value=""collection"" name=""type"" type=""QString""/>
+      </Option>
+     </data_defined_properties>
+    </layer>
+   </symbol>
+   <symbol force_rhr=""0"" clip_to_extent=""1"" is_animated=""0"" frame_rate=""10"" name=""55"" type=""line"" alpha=""1"">
     <data_defined_properties>
      <Option type=""Map"">
       <Option value="""" name=""name"" type=""QString""/>
@@ -14204,7 +14354,7 @@ def my_form_open(dialog, layer, feature):
     </dd_properties>
     <substitutions/>
    </text-style>
-   <text-format multilineAlign=""2"" useMaxLineLengthForAutoWrap=""1"" plussign=""0"" decimals=""1"" wrapChar="""" addDirectionSymbol=""0"" rightDirectionSymbol="">"" placeDirectionSymbol=""0"" formatNumbers=""0"" leftDirectionSymbol=""&lt;"" reverseDirectionSymbol=""0"" autoWrapLength=""0""/>
+   <text-format multilineAlign=""2"" useMaxLineLengthForAutoWrap=""1"" plussign=""0"" decimals=""1"" wrapChar="""" addDirectionSymbol=""0"" rightDirectionSymbol=""&gt;"" placeDirectionSymbol=""0"" formatNumbers=""0"" leftDirectionSymbol=""&lt;"" reverseDirectionSymbol=""0"" autoWrapLength=""0""/>
    <placement overrunDistanceUnit=""MM"" xOffset=""0"" polygonPlacementFlags=""2"" repeatDistanceMapUnitScale=""3x:0,0,0,0,0,0"" placement=""2"" centroidInside=""0"" offsetType=""0"" rotationUnit=""AngleDegrees"" distMapUnitScale=""3x:0,0,0,0,0,0"" yOffset=""0"" labelOffsetMapUnitScale=""3x:0,0,0,0,0,0"" overrunDistance=""0"" repeatDistance=""0"" preserveRotation=""1"" lineAnchorPercent=""0.5"" lineAnchorType=""0"" overrunDistanceMapUnitScale=""3x:0,0,0,0,0,0"" centroidWhole=""0"" allowDegraded=""0"" dist=""0"" distUnits=""MM"" fitInPolygonOnly=""0"" rotationAngle=""0"" predefinedPositionOrder=""TR,TL,BR,BL,R,L,TSR,BSR"" lineAnchorClipping=""0"" lineAnchorTextPoint=""CenterOfText"" repeatDistanceUnits=""MM"" placementFlags=""9"" geometryGeneratorEnabled=""0"" geometryGeneratorType=""PointGeometry"" maxCurvedCharAngleOut=""-25"" geometryGenerator="""" maxCurvedCharAngleIn=""25"" offsetUnits=""MM"" priority=""5"" quadOffset=""4"" layerType=""LineGeometry"" overlapHandling=""PreventOverlap""/>
    <rendering scaleMax=""10000"" zIndex=""0"" drawLabels=""1"" obstacle=""1"" mergeLines=""0"" fontLimitPixelSize=""0"" labelPerPart=""0"" upsidedownLabels=""0"" fontMaxPixelSize=""10000"" fontMinPixelSize=""3"" obstacleType=""0"" limitNumLabels=""0"" scaleVisibility=""1"" minFeatureSize=""0"" unplacedVisibility=""0"" maxNumLabels=""2000"" obstacleFactor=""1"" scaleMin=""0""/>
    <dd_properties>
@@ -14226,7 +14376,7 @@ def my_form_open(dialog, layer, feature):
      <Option value=""false"" name=""drawToAllParts"" type=""bool""/>
      <Option value=""0"" name=""enabled"" type=""QString""/>
      <Option value=""point_on_exterior"" name=""labelAnchorPoint"" type=""QString""/>
-     <Option value=""&lt;symbol force_rhr=&quot;0&quot; clip_to_extent=&quot;1&quot; is_animated=&quot;0&quot; frame_rate=&quot;10&quot; name=&quot;symbol&quot; type=&quot;line&quot; alpha=&quot;1&quot;>&lt;data_defined_properties>&lt;Option type=&quot;Map&quot;>&lt;Option value=&quot;&quot; name=&quot;name&quot; type=&quot;QString&quot;/>&lt;Option name=&quot;properties&quot;/>&lt;Option value=&quot;collection&quot; name=&quot;type&quot; type=&quot;QString&quot;/>&lt;/Option>&lt;/data_defined_properties>&lt;layer locked=&quot;0&quot; pass=&quot;0&quot; class=&quot;SimpleLine&quot; enabled=&quot;1&quot;>&lt;Option type=&quot;Map&quot;>&lt;Option value=&quot;0&quot; name=&quot;align_dash_pattern&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;square&quot; name=&quot;capstyle&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;5;2&quot; name=&quot;customdash&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;customdash_map_unit_scale&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;MM&quot; name=&quot;customdash_unit&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;0&quot; name=&quot;dash_pattern_offset&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;dash_pattern_offset_map_unit_scale&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;MM&quot; name=&quot;dash_pattern_offset_unit&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;0&quot; name=&quot;draw_inside_polygon&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;bevel&quot; name=&quot;joinstyle&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;60,60,60,255&quot; name=&quot;line_color&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;solid&quot; name=&quot;line_style&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;0.3&quot; name=&quot;line_width&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;MM&quot; name=&quot;line_width_unit&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;0&quot; name=&quot;offset&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;offset_map_unit_scale&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;MM&quot; name=&quot;offset_unit&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;0&quot; name=&quot;ring_filter&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;0&quot; name=&quot;trim_distance_end&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;trim_distance_end_map_unit_scale&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;MM&quot; name=&quot;trim_distance_end_unit&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;0&quot; name=&quot;trim_distance_start&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;trim_distance_start_map_unit_scale&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;MM&quot; name=&quot;trim_distance_start_unit&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;0&quot; name=&quot;tweak_dash_pattern_on_corners&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;0&quot; name=&quot;use_custom_dash&quot; type=&quot;QString&quot;/>&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;width_map_unit_scale&quot; type=&quot;QString&quot;/>&lt;/Option>&lt;prop k=&quot;align_dash_pattern&quot; v=&quot;0&quot;/>&lt;prop k=&quot;capstyle&quot; v=&quot;square&quot;/>&lt;prop k=&quot;customdash&quot; v=&quot;5;2&quot;/>&lt;prop k=&quot;customdash_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/>&lt;prop k=&quot;customdash_unit&quot; v=&quot;MM&quot;/>&lt;prop k=&quot;dash_pattern_offset&quot; v=&quot;0&quot;/>&lt;prop k=&quot;dash_pattern_offset_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/>&lt;prop k=&quot;dash_pattern_offset_unit&quot; v=&quot;MM&quot;/>&lt;prop k=&quot;draw_inside_polygon&quot; v=&quot;0&quot;/>&lt;prop k=&quot;joinstyle&quot; v=&quot;bevel&quot;/>&lt;prop k=&quot;line_color&quot; v=&quot;60,60,60,255&quot;/>&lt;prop k=&quot;line_style&quot; v=&quot;solid&quot;/>&lt;prop k=&quot;line_width&quot; v=&quot;0.3&quot;/>&lt;prop k=&quot;line_width_unit&quot; v=&quot;MM&quot;/>&lt;prop k=&quot;offset&quot; v=&quot;0&quot;/>&lt;prop k=&quot;offset_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/>&lt;prop k=&quot;offset_unit&quot; v=&quot;MM&quot;/>&lt;prop k=&quot;ring_filter&quot; v=&quot;0&quot;/>&lt;prop k=&quot;trim_distance_end&quot; v=&quot;0&quot;/>&lt;prop k=&quot;trim_distance_end_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/>&lt;prop k=&quot;trim_distance_end_unit&quot; v=&quot;MM&quot;/>&lt;prop k=&quot;trim_distance_start&quot; v=&quot;0&quot;/>&lt;prop k=&quot;trim_distance_start_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/>&lt;prop k=&quot;trim_distance_start_unit&quot; v=&quot;MM&quot;/>&lt;prop k=&quot;tweak_dash_pattern_on_corners&quot; v=&quot;0&quot;/>&lt;prop k=&quot;use_custom_dash&quot; v=&quot;0&quot;/>&lt;prop k=&quot;width_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/>&lt;data_defined_properties>&lt;Option type=&quot;Map&quot;>&lt;Option value=&quot;&quot; name=&quot;name&quot; type=&quot;QString&quot;/>&lt;Option name=&quot;properties&quot;/>&lt;Option value=&quot;collection&quot; name=&quot;type&quot; type=&quot;QString&quot;/>&lt;/Option>&lt;/data_defined_properties>&lt;/layer>&lt;/symbol>"" name=""lineSymbol"" type=""QString""/>
+     <Option value=""&lt;symbol force_rhr=&quot;0&quot; clip_to_extent=&quot;1&quot; is_animated=&quot;0&quot; frame_rate=&quot;10&quot; name=&quot;symbol&quot; type=&quot;line&quot; alpha=&quot;1&quot;&gt;&lt;data_defined_properties&gt;&lt;Option type=&quot;Map&quot;&gt;&lt;Option value=&quot;&quot; name=&quot;name&quot; type=&quot;QString&quot;/&gt;&lt;Option name=&quot;properties&quot;/&gt;&lt;Option value=&quot;collection&quot; name=&quot;type&quot; type=&quot;QString&quot;/&gt;&lt;/Option&gt;&lt;/data_defined_properties&gt;&lt;layer locked=&quot;0&quot; pass=&quot;0&quot; class=&quot;SimpleLine&quot; enabled=&quot;1&quot;&gt;&lt;Option type=&quot;Map&quot;&gt;&lt;Option value=&quot;0&quot; name=&quot;align_dash_pattern&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;square&quot; name=&quot;capstyle&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;5;2&quot; name=&quot;customdash&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;customdash_map_unit_scale&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;MM&quot; name=&quot;customdash_unit&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;0&quot; name=&quot;dash_pattern_offset&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;dash_pattern_offset_map_unit_scale&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;MM&quot; name=&quot;dash_pattern_offset_unit&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;0&quot; name=&quot;draw_inside_polygon&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;bevel&quot; name=&quot;joinstyle&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;60,60,60,255&quot; name=&quot;line_color&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;solid&quot; name=&quot;line_style&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;0.3&quot; name=&quot;line_width&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;MM&quot; name=&quot;line_width_unit&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;0&quot; name=&quot;offset&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;offset_map_unit_scale&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;MM&quot; name=&quot;offset_unit&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;0&quot; name=&quot;ring_filter&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;0&quot; name=&quot;trim_distance_end&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;trim_distance_end_map_unit_scale&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;MM&quot; name=&quot;trim_distance_end_unit&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;0&quot; name=&quot;trim_distance_start&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;trim_distance_start_map_unit_scale&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;MM&quot; name=&quot;trim_distance_start_unit&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;0&quot; name=&quot;tweak_dash_pattern_on_corners&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;0&quot; name=&quot;use_custom_dash&quot; type=&quot;QString&quot;/&gt;&lt;Option value=&quot;3x:0,0,0,0,0,0&quot; name=&quot;width_map_unit_scale&quot; type=&quot;QString&quot;/&gt;&lt;/Option&gt;&lt;prop k=&quot;align_dash_pattern&quot; v=&quot;0&quot;/&gt;&lt;prop k=&quot;capstyle&quot; v=&quot;square&quot;/&gt;&lt;prop k=&quot;customdash&quot; v=&quot;5;2&quot;/&gt;&lt;prop k=&quot;customdash_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/&gt;&lt;prop k=&quot;customdash_unit&quot; v=&quot;MM&quot;/&gt;&lt;prop k=&quot;dash_pattern_offset&quot; v=&quot;0&quot;/&gt;&lt;prop k=&quot;dash_pattern_offset_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/&gt;&lt;prop k=&quot;dash_pattern_offset_unit&quot; v=&quot;MM&quot;/&gt;&lt;prop k=&quot;draw_inside_polygon&quot; v=&quot;0&quot;/&gt;&lt;prop k=&quot;joinstyle&quot; v=&quot;bevel&quot;/&gt;&lt;prop k=&quot;line_color&quot; v=&quot;60,60,60,255&quot;/&gt;&lt;prop k=&quot;line_style&quot; v=&quot;solid&quot;/&gt;&lt;prop k=&quot;line_width&quot; v=&quot;0.3&quot;/&gt;&lt;prop k=&quot;line_width_unit&quot; v=&quot;MM&quot;/&gt;&lt;prop k=&quot;offset&quot; v=&quot;0&quot;/&gt;&lt;prop k=&quot;offset_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/&gt;&lt;prop k=&quot;offset_unit&quot; v=&quot;MM&quot;/&gt;&lt;prop k=&quot;ring_filter&quot; v=&quot;0&quot;/&gt;&lt;prop k=&quot;trim_distance_end&quot; v=&quot;0&quot;/&gt;&lt;prop k=&quot;trim_distance_end_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/&gt;&lt;prop k=&quot;trim_distance_end_unit&quot; v=&quot;MM&quot;/&gt;&lt;prop k=&quot;trim_distance_start&quot; v=&quot;0&quot;/&gt;&lt;prop k=&quot;trim_distance_start_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/&gt;&lt;prop k=&quot;trim_distance_start_unit&quot; v=&quot;MM&quot;/&gt;&lt;prop k=&quot;tweak_dash_pattern_on_corners&quot; v=&quot;0&quot;/&gt;&lt;prop k=&quot;use_custom_dash&quot; v=&quot;0&quot;/&gt;&lt;prop k=&quot;width_map_unit_scale&quot; v=&quot;3x:0,0,0,0,0,0&quot;/&gt;&lt;data_defined_properties&gt;&lt;Option type=&quot;Map&quot;&gt;&lt;Option value=&quot;&quot; name=&quot;name&quot; type=&quot;QString&quot;/&gt;&lt;Option name=&quot;properties&quot;/&gt;&lt;Option value=&quot;collection&quot; name=&quot;type&quot; type=&quot;QString&quot;/&gt;&lt;/Option&gt;&lt;/data_defined_properties&gt;&lt;/layer&gt;&lt;/symbol&gt;"" name=""lineSymbol"" type=""QString""/>
      <Option value=""0"" name=""minLength"" type=""double""/>
      <Option value=""3x:0,0,0,0,0,0"" name=""minLengthMapUnitScale"" type=""QString""/>
      <Option value=""MM"" name=""minLengthUnit"" type=""QString""/>
@@ -14431,11 +14581,11 @@ def my_form_open(dialog, layer, feature):
   <fieldstyles/>
  </conditionalstyles>
  <storedexpressions/>
- <editform tolerant=""1""></editform>
+ <editform tolerant=""1""/>
  <editforminit/>
  <editforminitcodesource>0</editforminitcodesource>
- <editforminitfilepath></editforminitfilepath>
- <editforminitcode><![CDATA[# -*- coding: utf-8 -*-
+ <editforminitfilepath/>
+ <editforminitcode># -*- coding: utf-8 -*-
 """"""
 QGIS forms can have a Python function that is called when the form is
 opened.
@@ -14451,7 +14601,7 @@ from qgis.PyQt.QtWidgets import QWidget
 def my_form_open(dialog, layer, feature):
 	geom = feature.geometry()
 	control = dialog.findChild(QWidget, ""MyLineEdit"")
-]]></editforminitcode>
+</editforminitcode>
  <featformsuppress>0</featformsuppress>
  <editorlayout>generatedlayout</editorlayout>
  <editable>
@@ -14496,11 +14646,11 @@ def my_form_open(dialog, layer, feature):
  <dataDefinedFieldProperties/>
  <widgets/>
  <previewExpression>""certainty""</previewExpression>
- <mapTip></mapTip>
+ <mapTip/>
  <layerGeometryType>1</layerGeometryType>
 </qgis>
 ","<?xml version=""1.0"" encoding=""UTF-8""?>
-<StyledLayerDescriptor xmlns=""http://www.opengis.net/sld"" xsi:schemaLocation=""http://www.opengis.net/sld http://schemas.opengis.net/sld/1.1.0/StyledLayerDescriptor.xsd"" version=""1.1.0"" xmlns:se=""http://www.opengis.net/se"" xmlns:ogc=""http://www.opengis.net/ogc"" xmlns:xlink=""http://www.w3.org/1999/xlink"" xmlns:xsi=""http://www.w3.org/2001/XMLSchema-instance"">
+<StyledLayerDescriptor xmlns=""http://www.opengis.net/sld"" xmlns:se=""http://www.opengis.net/se"" xmlns:ogc=""http://www.opengis.net/ogc"" xmlns:xlink=""http://www.w3.org/1999/xlink"" xmlns:xsi=""http://www.w3.org/2001/XMLSchema-instance"" xsi:schemaLocation=""http://www.opengis.net/sld http://schemas.opengis.net/sld/1.1.0/StyledLayerDescriptor.xsd"" version=""1.1.0"">
  <NamedLayer>
   <se:Name>shorelines_annual</se:Name>
   <UserStyle>
@@ -14529,6 +14679,34 @@ def my_form_open(dialog, layer, feature):
      </se:LineSymbolizer>
     </se:Rule>
     <se:Rule>
+     <se:Name>1999</se:Name>
+     <se:Description>
+      <se:Title>1999</se:Title>
+     </se:Description>
+     <ogc:Filter>
+      <ogc:And>
+       <ogc:PropertyIsEqualTo>
+        <ogc:PropertyName>certainty</ogc:PropertyName>
+        <ogc:Literal>good</ogc:Literal>
+       </ogc:PropertyIsEqualTo>
+       <ogc:PropertyIsEqualTo>
+        <ogc:PropertyName>year</ogc:PropertyName>
+        <ogc:Literal>1999</ogc:Literal>
+       </ogc:PropertyIsEqualTo>
+      </ogc:And>
+     </ogc:Filter>
+     <se:MinScaleDenominator>0</se:MinScaleDenominator>
+     <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
+     <se:LineSymbolizer>
+      <se:Stroke>
+       <se:SvgParameter name=""stroke"">#000003</se:SvgParameter>
+       <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
+       <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
+       <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
+      </se:Stroke>
+     </se:LineSymbolizer>
+    </se:Rule>
+    <se:Rule>
      <se:Name>2000</se:Name>
      <se:Description>
       <se:Title>2000</se:Title>
@@ -14549,7 +14727,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#000003</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#040315</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14577,7 +14755,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#040316</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#0e092b</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14605,7 +14783,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#0f092d</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#1b0c42</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14633,7 +14811,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#1d0c45</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#2b0a57</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14661,7 +14839,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#2e0a5a</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#3d0964</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14689,7 +14867,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#410967</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#4e0d6b</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14717,7 +14895,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#520e6c</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#5e126d</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14745,7 +14923,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#62146e</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#6d176d</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14773,7 +14951,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#72196d</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#7d1e6c</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14801,7 +14979,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#83206b</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#8d2369</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14829,7 +15007,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#932567</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#9c2864</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14857,7 +15035,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#a32b61</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#ab2f5d</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14885,7 +15063,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#b23259</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#ba3654</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14913,7 +15091,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#c23b4f</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#c8404a</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14941,7 +15119,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#d04544</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#d54a3f</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14969,7 +15147,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#dc5039</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#e05534</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -14997,7 +15175,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#e65e2d</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#e96428</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15025,7 +15203,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f06f1f</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f2741b</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15053,7 +15231,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f68012</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f7850f</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15081,7 +15259,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#fa9107</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#fa9508</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15109,7 +15287,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#fba40a</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#fba80e</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15137,7 +15315,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#fbb91e</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#fbbc22</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15165,7 +15343,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f8cd37</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f7cf3b</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15193,7 +15371,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f3e056</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f3e159</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15221,7 +15399,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f1f27d</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f1f27f</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">2</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15279,6 +15457,35 @@ def my_form_open(dialog, layer, feature):
      </se:LineSymbolizer>
     </se:Rule>
     <se:Rule>
+     <se:Name>1999</se:Name>
+     <se:Description>
+      <se:Title>1999</se:Title>
+     </se:Description>
+     <ogc:Filter>
+      <ogc:And>
+       <ogc:PropertyIsNotEqualTo>
+        <ogc:PropertyName>certainty</ogc:PropertyName>
+        <ogc:Literal>good</ogc:Literal>
+       </ogc:PropertyIsNotEqualTo>
+       <ogc:PropertyIsEqualTo>
+        <ogc:PropertyName>year</ogc:PropertyName>
+        <ogc:Literal>1999</ogc:Literal>
+       </ogc:PropertyIsEqualTo>
+      </ogc:And>
+     </ogc:Filter>
+     <se:MinScaleDenominator>0</se:MinScaleDenominator>
+     <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
+     <se:LineSymbolizer>
+      <se:Stroke>
+       <se:SvgParameter name=""stroke"">#000003</se:SvgParameter>
+       <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
+       <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
+       <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
+       <se:SvgParameter name=""stroke-dasharray"">4 2</se:SvgParameter>
+      </se:Stroke>
+     </se:LineSymbolizer>
+    </se:Rule>
+    <se:Rule>
      <se:Name>2000</se:Name>
      <se:Description>
       <se:Title>2000</se:Title>
@@ -15299,7 +15506,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#000003</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#040315</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15328,7 +15535,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#040316</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#0e092b</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15357,7 +15564,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#0f092d</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#1b0c42</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15386,7 +15593,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#1d0c45</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#2b0a57</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15415,7 +15622,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#2e0a5a</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#3d0964</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15444,7 +15651,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#410967</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#4e0d6b</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15473,7 +15680,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#520e6c</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#5e126d</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15502,7 +15709,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#62146e</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#6d176d</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15531,7 +15738,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#72196d</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#7d1e6c</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15560,7 +15767,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#83206b</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#8d2369</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15589,7 +15796,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#932567</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#9c2864</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15618,7 +15825,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#a32b61</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#ab2f5d</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15647,7 +15854,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#b23259</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#ba3654</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15676,7 +15883,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#c23b4f</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#c8404a</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15705,7 +15912,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#d04544</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#d54a3f</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15734,7 +15941,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#dc5039</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#e05534</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15763,7 +15970,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#e65e2d</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#e96428</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15792,7 +15999,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f06f1f</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f2741b</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15821,7 +16028,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f68012</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f7850f</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15850,7 +16057,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#fa9107</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#fa9508</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15879,7 +16086,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#fba40a</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#fba80e</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15908,7 +16115,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#fbb91e</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#fbbc22</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15937,7 +16144,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f8cd37</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f7cf3b</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15966,7 +16173,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f3e056</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f3e159</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>
@@ -15995,7 +16202,7 @@ def my_form_open(dialog, layer, feature):
      <se:MaxScaleDenominator>30000</se:MaxScaleDenominator>
      <se:LineSymbolizer>
       <se:Stroke>
-       <se:SvgParameter name=""stroke"">#f1f27d</se:SvgParameter>
+       <se:SvgParameter name=""stroke"">#f1f27f</se:SvgParameter>
        <se:SvgParameter name=""stroke-width"">1</se:SvgParameter>
        <se:SvgParameter name=""stroke-linejoin"">bevel</se:SvgParameter>
        <se:SvgParameter name=""stroke-linecap"">square</se:SvgParameter>

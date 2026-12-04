@@ -34,6 +34,9 @@ buffered_grid_bucket_path = f"{_grid_folder}/{buffered_grid_name}"
 aoi_raster_name = "coastlines_aoi.tif"
 remote_aoi_raster_path = f"{_grid_folder}/{aoi_raster_name}"
 
+# Where the grid and raster are written before upload
+_local_build_folder = Path(__file__).parent.parent / "data" / "raw"
+
 
 @cache
 def buffered_grid() -> gpd.GeoDataFrame:
@@ -95,6 +98,7 @@ def build() -> None:
         )
 
     # Build both locally first, so a failure leaves nothing half-built on S3
+    _local_build_folder.mkdir(parents=True, exist_ok=True)
     aoi = _full_aoi()
     local_aoi_raster_path = _write_aoi_raster(aoi)
     local_grid_path = _write_grid(aoi)
@@ -203,7 +207,7 @@ def debug_grid() -> gpd.GeoDataFrame:
 
 
 def make_grid(
-    outline: gpd.GeoDataFrame, grid_buffer: int | float = 250
+    outline: gpd.GeoDataFrame, grid_buffer: float | None = 250
 ) -> gpd.GeoDataFrame:
     """Create the analysis grid.
 
@@ -215,7 +219,7 @@ def make_grid(
             `_coastline_outline()`, with any land borders removed.
         grid_buffer: An amount in meters by which to buffer each grid cell.
             Doing this maintains consistency in coastlines across tile
-            bounds.
+            bounds. None means no buffer.
 
     Returns:
         The analysis grid. It is indexed by the DE Pacific grid index
@@ -231,7 +235,7 @@ def make_grid(
     coast_buffer = make_valid(
         outline.buffer(buffer_distance_dd - tiny_buffer)
         .to_crs(PACIFIC_EPSG)
-        .unary_union
+        .union_all()
     )
 
     full_grid = cast(gpd.GeoSeries, grid(return_type="GeoSeries"))
@@ -309,7 +313,7 @@ def _remove_png_border(outline: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         The outline without the border.
     """
     indonesia = gpd.read_file(
-        f"https://geodata.ucdavis.edu/gadm/gadm4.1/gpkg/gadm41_IDN.gpkg"
+        "https://geodata.ucdavis.edu/gadm/gadm4.1/gpkg/gadm41_IDN.gpkg"
     )
     indonesia.geometry = indonesia.buffer(0.01)
     return outline.overlay(indonesia, how="difference")
@@ -437,7 +441,7 @@ def _osm_land_additions() -> gpd.GeoDataFrame:
 
 def _write_aoi_raster(aoi: gpd.GeoDataFrame) -> Path:
     """Rasterize the area of interest at 30 m and return the local path."""
-    local_aoi_raster_path = Path(__file__).parent / f"../data/raw/{aoi_raster_name}"
+    local_aoi_raster_path = _local_build_folder / aoi_raster_name
     opts = gdal.RasterizeOptions(
         creationOptions=dict(
             COMPRESS="CCITTFAX4", TILED="YES", NBITS=1, SPARSE_OK="TRUE"
@@ -457,7 +461,7 @@ def _write_aoi_raster(aoi: gpd.GeoDataFrame) -> Path:
 
 def _write_grid(aoi: gpd.GeoDataFrame) -> Path:
     """Build the buffered analysis grid and return the local path."""
-    local_grid_path = Path(__file__).parent / f"../data/raw/{buffered_grid_name}"
+    local_grid_path = _local_build_folder / buffered_grid_name
     outline = _remove_png_border(_coastline_outline(aoi))
     make_grid(outline, 250).to_file(local_grid_path)
     return local_grid_path

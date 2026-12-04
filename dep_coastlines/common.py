@@ -13,7 +13,7 @@ def coastlineItemPath(dataset_id: str, version: str, time: str) -> S3ItemPath:
 
     Args:
         dataset_id: The dataset id. Typically a subfolder definition, for
-            instance "coastlines/interim/mosaic
+            instance "coastlines/interim/mosaic".
         version: The version.
         time: The time, e.g. "1999/2024"
 

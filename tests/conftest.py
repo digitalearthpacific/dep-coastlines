@@ -17,3 +17,11 @@ def tile_area() -> gpd.GeoDataFrame:
         index=pd.MultiIndex.from_tuples([(63, 19)], names=["column", "row"]),
         crs=4326,
     )
+
+
+@pytest.fixture(scope="session")
+def existing_mosaic_version() -> str:
+    """A mosaic version that is on S3, so tests don't depend on the current
+    version having been run. The cloud model of the same version is in the
+    package."""
+    return "0.8.1"

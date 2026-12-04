@@ -182,18 +182,18 @@ def test_add_attributes_adds_eez_territory(existing_coastlines, existing_roc_poi
 
 
 # Cleaner
-# Pinned to versions that exist, like the outputs above
-CLEANER_MOSAIC_VERSION = "0.8.1"
-CLEANER_MODEL_FILE = cloud_model_file("0.8.1")
+@pytest.fixture(scope="module")
+def cleaner_model_file(existing_mosaic_version):
+    return cloud_model_file(existing_mosaic_version)
 
 
 @pytest.fixture(scope="module")
-def tile_mosaics(tile_area) -> list[xr.Dataset]:
+def tile_mosaics(tile_area, existing_mosaic_version) -> list[xr.Dataset]:
     # The analysis grid's AOI raster is needed to find land, and is only
     # available once built for the current grid version.
     if not grid_is_built():
         pytest.skip("the analysis grid is not built on S3")
-    loader = MultiyearMosaicLoader(2019, 2023, version=CLEANER_MOSAIC_VERSION)
+    loader = MultiyearMosaicLoader(2019, 2023, version=existing_mosaic_version)
     output = loader.load(tile_area)
     assert isinstance(output, list)
     return output
@@ -213,8 +213,8 @@ def dask_client():
 
 
 @pytest.fixture(scope="module")
-def cleaner_output(dask_client, mosaics):
-    return Cleaner(model_file=CLEANER_MODEL_FILE).process(mosaics)
+def cleaner_output(dask_client, mosaics, cleaner_model_file):
+    return Cleaner(model_file=cleaner_model_file).process(mosaics)
 
 
 def test_cleaner_returns_water_index_for_each_year(cleaner_output, mosaics):
@@ -240,10 +240,12 @@ def test_cleaner_runs_without_model(mosaics):
     assert len(coastlines) > 0
 
 
-def test_cleaner_raises_when_no_coastline(dask_client, tile_mosaics):
+def test_cleaner_raises_when_no_coastline(
+    dask_client, tile_mosaics, cleaner_model_file
+):
     # Open ocean in the middle of the tile
     ocean_window = dict(x=slice(1000, 1100), y=slice(1500, 1600))
     ocean = [mosaic.isel(ocean_window) for mosaic in tile_mosaics]
     assert ocean[0].twndwi.notnull().any()
     with pytest.raises(NoOutputError):
-        Cleaner(model_file=CLEANER_MODEL_FILE).process(ocean)
+        Cleaner(model_file=cleaner_model_file).process(ocean)

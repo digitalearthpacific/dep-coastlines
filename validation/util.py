@@ -15,15 +15,17 @@ from xarray import DataArray, concat
 
 from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import (
-    CURRENT_COASTLINES_OUTPUT,
     HTTPS_PREFIX,
-    NEXT_GEN_COASTLINES_OUTPUT,
     VECTOR_DATASET_ID,
     VECTOR_DATETIME,
     VECTOR_VERSION,
 )
 from dep_coastlines.grid import buffered_grid
 from dep_coastlines.tide_utils import tides_lowres
+
+# Local copies of earlier continental outputs, compared against in validation
+CURRENT_COASTLINES_OUTPUT = "data/processed/0-7-0-54/dep_ls_coastlines_0-7-0-54.gpkg"
+NEXT_GEN_COASTLINES_OUTPUT = "data/processed/0.8.2/dep_ls_coastlines_0.8.2.gpkg"
 
 
 @retry(tries=3)
