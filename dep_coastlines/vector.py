@@ -45,7 +45,7 @@ from dep_coastlines.raster.cleaning import (
     load_gadm_land,
     load_land_additions,
     map_inland_water,
-    remove_disconnected_areas,
+    remove_disconnected_land,
     smooth_gaussian,
 )
 
@@ -152,7 +152,7 @@ class Cleaner(Processor):
         candidate_land = water_index < 0
 
         # Identify land areas connected in some way to consensus areas.
-        connected_areas = remove_disconnected_areas(consensus_land, candidate_land)
+        connected_areas = remove_disconnected_land(consensus_land, candidate_land)
 
         # Define consensus land for each year as known land areas or places
         # connected to it.

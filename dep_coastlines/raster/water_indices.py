@@ -4,7 +4,7 @@ from xarray import DataArray, Dataset
 
 
 def mndwi(xr: Dataset) -> DataArray:
-    """Calculate modified normalized differental water index (MNDWI).
+    """Calculate modified normalized differential water index (MNDWI).
 
     MNDWI is calculated as (green - swir16) / (green + swir16).
 
@@ -19,7 +19,7 @@ def mndwi(xr: Dataset) -> DataArray:
 
 
 def ndwi(xr: Dataset) -> DataArray:
-    """Calculate normalized differental water index (NDWI).
+    """Calculate normalized differential water index (NDWI).
 
     NDWI is calculated as (green - nir08) / (green + nir08).
 
@@ -39,12 +39,12 @@ def twndwi(xr: Dataset, alpha: float = 0.5, nir_cutoff: float = 0.128) -> DataAr
     modified normalized differential water index (MNDWI) and the
     normalized differential water index (NDWI). This function implements a similar
     weighted index, but replacing NDWI with a thresholded water index based on
-    Mondejar and Tongco (2017). This water index has been extensively tested
+    Mondejar and Tongco (2019). This water index has been extensively tested
     against others and has proven more impervious to noisy values in water near coastal
     areas than other indices and combinations.
 
     For more information, see: https://doi.org/10.1080/01431161.2017.1341667
-    and https://doi.org/10.1080/01431161.2017.1341667
+    and https://doi.org/10.1186/s42834-019-0016-5
 
     Args:
         xr: An xarray dataset with variables "green", "swir16", and "nir08",

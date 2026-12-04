@@ -22,8 +22,18 @@ class MosaicProcessor(LandsatProcessor):
         Args:
             all_tides: Tide heights for all times.
             **kwargs: Passed to :class:`dep_tools.processors.LandsatProcessor`.
+
+        Raises:
+            ValueError: If `scale_and_offset` is False.
         """
-        super().__init__(**kwargs)
+        # Always scale to reflectance (0-1), since the nir cutoff in twndwi
+        # and the 10,000 output multiplier expect it.
+        if not kwargs.pop("scale_and_offset", True):
+            raise ValueError(
+                "MosaicProcessor always scales Landsat data to reflectance, "
+                "so scale_and_offset cannot be False."
+            )
+        super().__init__(scale_and_offset=True, **kwargs)
         self._tides = all_tides
 
     def process(self, xr: Dataset, area: gpd.GeoDataFrame) -> Dataset | None:
@@ -72,7 +82,7 @@ class MosaicProcessor(LandsatProcessor):
         xr = filter_by_tides(xr, self._tides)
 
         # In case we filtered out all the data
-        if not "time" in xr.coords or len(xr.time) == 0:
+        if "time" not in xr.coords or len(xr.time) == 0:
             raise NoOutputError
 
         # Limit to one reading per day. This can be accomplished by
@@ -81,10 +91,7 @@ class MosaicProcessor(LandsatProcessor):
         xr.coords["time"] = xr.time.dt.floor("1D")
         xr = xr.groupby("time").first().drop_vars(["qa_pixel"])
 
-        # This is the nir cutoff for water / land established in
-        # https://doi.org/10.1186/s42834-019-0016-5
-        cutoff = 0.128 if self.scale_and_offset else 1280.0
-        xr["twndwi"] = twndwi(xr, nir_cutoff=cutoff)
+        xr["twndwi"] = twndwi(xr)
         output = xr.median("time", keep_attrs=True)
         output_mad = mad(xr, output).astype("float32")
 
