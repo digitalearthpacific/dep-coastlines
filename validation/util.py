@@ -68,6 +68,8 @@ def load_coastlines_raster_for_geometry(geometry, year, grid=None) -> DataArray:
 
     def load_file(path, year) -> DataArray:
         da = rx.open_rasterio(path, chunks=True)
+        # Coastline rasters are single files, so this is never a list
+        assert isinstance(da, DataArray)
         da_year = da.isel(band=da.attrs["long_name"].index(str(year)))
         da_year.attrs["long_name"] = None
         return da_year  # .rio.clip([geometry.to_crs(da_year.rio.crs).union_all()])

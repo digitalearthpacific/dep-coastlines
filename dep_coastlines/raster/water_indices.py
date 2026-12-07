@@ -92,6 +92,6 @@ def nirwi(xr: Dataset, cutoff: float = 0.128) -> DataArray:
     return _normalized_ratio(cutoff, xr.nir08).rename("nirwi")
 
 
-def _normalized_ratio(band1: DataArray | float, band2: DataArray | float) -> DataArray:
+def _normalized_ratio(band1: DataArray | float, band2: DataArray) -> DataArray:
     """Calculate the normalized ratio of 2 arrays."""
     return (band1 - band2) / (band1 + band2)

@@ -112,7 +112,8 @@ def create_mosaic(tile: str, year: str):
         s2 = filter_by_tides(s2)
 
         output = (
-            mask_clouds(s2)
+            # mask_clouds works on Datasets, though only annotated for DataArrays
+            mask_clouds(s2)  # pyright: ignore[reportArgumentType]
             .where((ocm.mask == 0) & (s2 != 0))[["red", "green", "blue"]]
             .median(dim="time")
         )
@@ -129,6 +130,21 @@ def create_mosaic(tile: str, year: str):
 def tiles_and_years(
     output_json: Annotated[str, typer.Option(parser=bool_parser)] = "False",
 ):
+    output = _tiles_and_years()
+    return (
+        json.dump([{"tile": tile, "year": year} for tile, year in output], sys.stdout)
+        if output_json
+        else output
+    )
+
+
+def main():
+    for tile, year in _tiles_and_years():
+        create_mosaic(tile, str(year))
+
+
+def _tiles_and_years():
+    """All combinations of the selected tiles and years."""
     selected_tiles = [
         "59NLG",
         "56MKU",
@@ -150,17 +166,7 @@ def tiles_and_years(
         "60LYR",
     ]
     years = range(2017, 2025)
-    output = product(selected_tiles, years)
-    return (
-        json.dump([{"tile": tile, "year": year} for tile, year in output], sys.stdout)
-        if output_json
-        else output
-    )
-
-
-def main():
-    for tile, year in tiles_and_years():
-        create_mosaic(tile, str(year))
+    return product(selected_tiles, years)
 
 
 if __name__ == "__main__":

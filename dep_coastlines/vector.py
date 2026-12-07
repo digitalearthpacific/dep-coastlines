@@ -27,6 +27,7 @@ from dep_tools.processors import Processor
 from dep_tools.task import NoOutputError
 from joblib import load
 from pandas import DataFrame
+from shapely import box
 from xarray import DataArray, Dataset
 
 from dep_coastlines.cloud_model.predictor import ModelPredictor
@@ -64,7 +65,8 @@ class Cleaner(Processor):
             ModelPredictor(load(model_file)) if model_file is not None else None
         )
 
-    def process(
+    # The dep_tools base method is unannotated, so pyright infers it returns None
+    def process(  # pyright: ignore[reportIncompatibleMethodOverride]
         self, input_data: Dataset | list[Dataset]
     ) -> tuple[Dataset, gpd.GeoDataFrame, gpd.GeoDataFrame | None]:
         """Clean the input mosaics and perform coastline extraction.
@@ -226,9 +228,11 @@ def add_attributes(
     for the economic exclusion zone within which the feature falls.
     """
     eez = gpd.read_file(f"{HTTPS_PREFIX}/aoi/country_boundary_eez.gpkg")
+    assert coastlines.crs is not None
+    min_x, min_y, max_x, max_y = coastlines.buffer(250).to_crs(OUTPUT_CRS).total_bounds
     these_areas = (
         eez.to_crs(OUTPUT_CRS)
-        .clip(coastlines.buffer(250).to_crs(OUTPUT_CRS).total_bounds)
+        .clip(box(min_x, min_y, max_x, max_y))
         .to_crs(coastlines.crs)
     )
     add_eez_territory = partial(

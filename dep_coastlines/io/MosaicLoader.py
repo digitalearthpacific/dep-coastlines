@@ -67,7 +67,10 @@ class MultiyearMosaicLoader(Loader):
 
         return output
 
-    def load(self, areas) -> xr.Dataset | list[xr.Dataset]:
+    # The dep_tools base method is unannotated, so pyright infers it returns None
+    def load(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, areas
+    ) -> xr.Dataset | list[xr.Dataset]:
         """Load the data.
 
         :class:`MosaicLoader` loads data for each year of each composite length.
@@ -91,7 +94,7 @@ class MosaicLoader(Loader):
         super().__init__()
         self._itempath = itempath
 
-    def load(self, areas):
+    def load(self, areas):  # pyright: ignore[reportIncompatibleMethodOverride]
         item_id = areas.index.to_numpy()[0]
         stac_path = self._itempath.stac_path(item_id)
         try:
