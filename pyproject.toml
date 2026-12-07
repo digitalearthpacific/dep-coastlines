@@ -12,7 +12,6 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "click>=8.2.1",
-    "cloud-logger",
     "dask[complete]>=2025.7.0",
     "dea-coastlines",
     "dea-tools>=0.4.1",
@@ -28,6 +27,7 @@ dependencies = [
     "pyarrow>=21.0.0",
     "pyogrio>=0.11.1",
     "rasterio>=1.4",
+    "s3fs>=2026.9",
     "scikit-learn>=1.7.1",
     "typer>=0.17.4",
     "xarray-spatial>=0.4.0",
@@ -58,10 +58,9 @@ extraPaths = ["scripts", "scripts/cloud_model"]
 [tool.uv]
 # Only resolve for platforms the pipeline runs on
 environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
-# TEMPORARY: cloud-logger caps pandas below 3, which dep-tools needs, and
-# dep-tools requires botocore 1.44, which s3fs (via aiobotocore) does not support yet
+# TEMPORARY: dep-tools requires botocore 1.44, which s3fs (via aiobotocore)
+# does not support yet
 override-dependencies = [
-    "pandas>=3.1",
     "botocore>=1.43.115,<1.43.118",
     "boto3>=1.43.115,<1.43.118",
 ]
@@ -69,7 +68,6 @@ override-dependencies = [
 [tool.uv.sources]
 dep-tools = { git = "https://github.com/digitalearthpacific/dep-tools.git", tag = "v0.6.2" }
 dea-coastlines = { git = "https://github.com/GeoscienceAustralia/dea-coastlines.git", tag = "3.0.1" }
-cloud-logger = { git = "https://github.com/jessjaco/cloud-logger.git" }
 
 [dependency-groups]
 dev = [

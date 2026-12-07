@@ -7,16 +7,18 @@ from functools import partial
 from typing import Annotated, cast
 
 import pandas as pd
-from cloud_logger import filter_by_log
 from dep_tools.parsers import bool_parser, datetime_parser
 from dep_tools.stac_utils import remove_items_with_existing_stac
 from typer import Option, run
 
-from dep_coastlines.common import (
-    coastlineItemPath,
-    coastlineLogger,
-)
+from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.grid import buffered_grid
+from dep_coastlines.task_status import (
+    delete_statuses,
+    read_statuses,
+    remove_done_tasks,
+    status_store,
+)
 
 
 def print_ids(
@@ -46,9 +48,12 @@ def print_ids(
               the string passed through unchanged as a single time period.
         retry_errors: If `filter_using_log` is true, whether to retry tasks that
             were previously logged as errors.
-        overwrite_logs: Whether to delete the log for each time period before
-            processing. The log is deleted even if `filter_using_log` is false.
-        filter_using_log: Whether to filter tasks to run using the log.
+        overwrite_logs: Whether to delete the task statuses for each time
+            period before processing. They are deleted even if
+            `filter_using_log` is false.
+        filter_using_log: Whether to filter tasks to run using the task
+            statuses (see :mod:`dep_coastlines.task_status`). Tasks which
+            completed, or had no data to process, are removed.
         filter_existing_stac_items: Whether to filter tasks to run by excluding
             those which already have an output STAC Item stored as json in the
             output location.
@@ -106,7 +111,7 @@ def _get_ids(
 
     Tiles with an existing STAC Item are removed first (if
     `filter_existing_stac_items` is true), then tiles are filtered using the
-    log (if `filter_using_log` is true).
+    task statuses (if `filter_using_log` is true).
 
     Args:
         datetime: A single time period, e.g. "2024" or "2000/2024".
@@ -115,29 +120,26 @@ def _get_ids(
         retry_errors: Whether to keep tiles previously logged as errors.
         grid: The grid to select tiles from, indexed by (column, row). Defaults
             to :func:`dep_coastlines.grid.buffered_grid`.
-        delete_existing_log: Whether to delete the log before reading it.
+        delete_existing_log: Whether to delete the task statuses before
+            reading them.
         filter_existing_stac_items: Whether to remove tiles which already have
             an output STAC Item.
-        filter_using_log: Whether to remove tiles using the log.
+        filter_using_log: Whether to remove tiles using the task statuses.
 
     Returns: The (column, row) ids of the tiles to process.
     """
     tiles: pd.DataFrame = buffered_grid() if grid is None else grid
     namer = coastlineItemPath(dataset_id=dataset_id, version=version, time=datetime)
-    logger = coastlineLogger(
-        namer,
-        dataset_id=dataset_id,
-        delete_existing_log=delete_existing_log,
-    )
+    store = status_store(namer)
+    if delete_existing_log:
+        delete_statuses(store, namer, tiles.index.to_list())
 
     if filter_existing_stac_items:
         tiles = remove_items_with_existing_stac(tiles, namer)
 
     if filter_using_log:
-        # parse_log is typed as possibly returning None, but it is just
-        # pd.read_csv and never does.
-        log = cast(pd.DataFrame, logger.parse_log())
-        tiles = filter_by_log(tiles, log, retry_errors)
+        statuses = read_statuses(store, namer, tiles.index.to_list())
+        tiles = remove_done_tasks(tiles, statuses, retry_errors)
 
     return tiles.index.to_list()
 

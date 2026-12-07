@@ -1,12 +1,14 @@
 """Functions used in more than one place."""
 
 import re
+import sys
+from logging import INFO, Logger, StreamHandler
 from pathlib import Path
 
-from cloud_logger import CsvLogger
 from dep_tools.namers import S3ItemPath
 
 import dep_coastlines.config as config
+from dep_coastlines.task_status import StatusHandler, status_store
 
 
 def coastlineItemPath(dataset_id: str, version: str, time: str) -> S3ItemPath:
@@ -45,27 +47,23 @@ def continental_output_dir(version: str) -> Path:
     return Path(f"data/processed/{version}")
 
 
-def coastlineLogger(
-    itempath: S3ItemPath,
-    dataset_id: str,
-    delete_existing_log: bool = False,
-) -> CsvLogger:
-    """Get a logger.
+def coastlineLogger(itempath: S3ItemPath, dataset_id: str) -> Logger:
+    """Get a logger which prints messages and records the status of each task.
 
-    This is a wrapper around :func:`CsvLogger.__init__`.
+    Task statuses are written next to the task outputs by
+    :class:`dep_coastlines.task_status.StatusHandler`.
 
     Args:
-        itempath: The ItemPath used to define the log path.
+        itempath: The ItemPath which names the task outputs.
         dataset_id: The dataset id.
-        delete_existing_log: Whether to delete the existing log.
 
     Returns:
         The logger.
 
     """
-    return CsvLogger(
-        name=dataset_id,
-        path=f"{itempath.bucket}/{itempath.log_path()}",
-        overwrite=delete_existing_log,
-        header="time|index|status|paths|comment\n",
-    )
+    # A new Logger rather than logging.getLogger, so repeated calls don't
+    # add handlers to the same shared logger
+    logger = Logger(dataset_id, level=INFO)
+    logger.addHandler(StreamHandler(sys.stdout))
+    logger.addHandler(StatusHandler(status_store(itempath), itempath))
+    return logger
