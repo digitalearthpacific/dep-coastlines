@@ -27,6 +27,8 @@ def coastlineItemPath(dataset_id: str, version: str, time: str) -> S3ItemPath:
         version=version,
         time=time.replace("/", "_"),
         zero_pad_numbers=True,
+        # Known in advance, so no AWS credentials are needed to look it up
+        region=config.REGION,
     )
     namer.item_prefix = re.sub("_interim|_raw|_processed", "", namer.item_prefix)
     return namer

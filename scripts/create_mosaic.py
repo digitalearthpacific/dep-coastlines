@@ -63,7 +63,7 @@ def process_id(
         resampling={"qa_pixel": "nearest", "*": "cubic"},
         fail_on_error=fail_on_read_error,
         bands=["qa_pixel", "nir08", "swir16", "swir22", "red", "blue", "green"],
-        clip_to_area=False,
+        clip_to_areas=False,
         dtype="float32",
         anchor=AnchorEnum.CENTER,
     )
@@ -145,6 +145,8 @@ def _process_all_years(
                     area=area,
                     processor=processor,
                     searcher=ItemFilterer(items, year),
+                    # Date the STAC Item by the whole period, not the scenes found
+                    period=year,
                     **kwargs,
                 )
             )

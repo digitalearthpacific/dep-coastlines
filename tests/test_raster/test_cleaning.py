@@ -1,3 +1,5 @@
+from typing import cast
+
 import geopandas as gpd
 import numpy as np
 import xarray as xr
@@ -230,7 +232,8 @@ def _water_index_around(x_center: float, y_center: float) -> xr.DataArray:
         dims=("year", "y", "x"),
         coords=dict(year=["2020", "2021"], y=y_center - offsets, x=x_center + offsets),
     )
-    return water_index.rio.write_crs(3832)
+    # rioxarray annotates write_crs as returning either type
+    return cast(xr.DataArray, water_index.rio.write_crs(3832))
 
 
 def test_load_land_additions_without_additions():
@@ -249,6 +252,7 @@ def test_load_land_additions_with_additions():
     xr.testing.assert_equal(result.y, water_index.y)
 
     # The mask should be True where the polygon is, so it isn't flipped
+    assert water_index.rio.crs is not None
     additions = (
         gpd.read_file("data/land_areas_to_add.gpkg")
         .to_crs(water_index.rio.crs)

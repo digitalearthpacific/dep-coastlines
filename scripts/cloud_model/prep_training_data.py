@@ -126,6 +126,7 @@ def add_image_values(pts: gpd.GeoDataFrame, image: xr.Dataset) -> gpd.GeoDataFra
     Returns:
         The points, in EPSG:4326, with a column added for each image band.
     """
+    assert image.rio.crs is not None
     pts_proj = pts.to_crs(image.rio.crs)
     # a DataArray with x & y coords
     pts_da = pts_proj.assign(x=pts_proj.geometry.x, y=pts_proj.geometry.y).to_xarray()

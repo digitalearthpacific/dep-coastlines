@@ -42,7 +42,7 @@ class MultiyearMosaicLoader(Loader):
         )
 
     def _load_composite_set(self, area, years_per_composite) -> xr.Dataset:
-        dss = []
+        dss: list[xr.Dataset] = []
         for datetime in composite_from_years(
             datetime_parser(self._datetime), years_per_composite
         ):
