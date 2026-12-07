@@ -10,7 +10,10 @@ class ProjOdcLoader(OdcLoader):
     For context, see https://github.com/digitalearthpacific/dep-coastlines/issues/34
     """
 
-    def load(self, items: list[Item] | ItemCollection, areas: gpd.GeoDataFrame):
+    # Unlike the base class, areas are required and must be a GeoDataFrame
+    def load(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, items: list[Item] | ItemCollection, areas: gpd.GeoDataFrame
+    ):
         if "epsg" not in areas.columns:
             raise ValueError(
                 "An `epsg` column must exist in the supplied area and represent a valid integer EPSG code."

@@ -5,8 +5,8 @@ import numpy as np
 import pandas as pd
 from coastlines.validation import generate_transects
 from rasterio.enums import Resampling
-from shapely import Geometry
 from shapely.geometry import LineString, MultiPoint, Point
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
 from util import (
     ANNUAL_LINES_OF_DIFFERENCE_FILE,
@@ -59,50 +59,20 @@ def shortest_line_from_lines_to_point(point, lines):
 
 
 def line_along_transect(
-    transect: Geometry, coastlines: Geometry, validation_lines: Geometry
+    transect: BaseGeometry, coastlines: BaseGeometry, validation_lines: BaseGeometry
 ):
     coastlines_on_transect = transect.intersection(coastlines)
     validation_lines_on_transect = transect.intersection(validation_lines)
 
-    if coastlines_on_transect.is_empty or validation_lines_on_transect.is_empty:
+    intersections = [coastlines_on_transect, validation_lines_on_transect]
+    # Empty, or another geometry type (e.g. a transect running along a line)
+    if any(
+        geometry.is_empty or not isinstance(geometry, (Point, MultiPoint))
+        for geometry in intersections
+    ):
         return LineString()
 
-    if isinstance(coastlines_on_transect, Point) and isinstance(
-        validation_lines_on_transect, Point
-    ):
-        coastline_point = coastlines_on_transect
-        validation_point = validation_lines_on_transect
-
-    if isinstance(coastlines_on_transect, MultiPoint) or isinstance(
-        validation_lines_on_transect, MultiPoint
-    ):
-        coastlines_points = (
-            [coastlines_on_transect]
-            if isinstance(coastlines_on_transect, Point)
-            else coastlines_on_transect.geoms
-        )
-
-        validation_lines_points = (
-            [validation_lines_on_transect]
-            if isinstance(validation_lines_on_transect, Point)
-            else validation_lines_on_transect.geoms
-        )
-
-        index_of_closest_pair = np.argmin(
-            [
-                cp.distance(vp)
-                for cp in coastlines_points
-                for vp in validation_lines_points
-            ]
-        )
-        coastline_point = coastlines_points[
-            index_of_closest_pair // len(validation_lines_points)
-        ]
-        validation_point = validation_lines_points[
-            index_of_closest_pair % len(validation_lines_points)
-        ]
-
-    return LineString([coastline_point, validation_point])
+    return LineString(nearest_points(*intersections))
 
 
 def generate_lines_of_difference(validation_lines, coastlines):

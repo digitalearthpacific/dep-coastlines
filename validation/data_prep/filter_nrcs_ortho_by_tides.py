@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import cast
 
 import geopandas as gpd
 import pandas as pd
@@ -30,7 +31,9 @@ def load_metadata(name):
 
     features = gpd.GeoDataFrame.from_features(gjson, crs=crs)
     return features.overlay(
-        buffered_grid().to_crs(features.crs).reset_index(), how="intersection"
+        # reset_index keeps the GeoDataFrame type, but is annotated as DataFrame
+        cast(gpd.GeoDataFrame, buffered_grid().to_crs(crs).reset_index()),
+        how="intersection",
     )
 
 
@@ -81,7 +84,7 @@ def areas_with_coastlines(gdf):
         return (
             gpd.sjoin(
                 gdf.to_crs(coastlines.crs),
-                coastlines[coastlines.year == year],
+                coastlines.loc[coastlines.year == year],
                 how="left",
             )
             .drop_duplicates("catalog_id")
@@ -124,7 +127,8 @@ if __name__ == "__main__":
             output.to_file(output_file)
             lines_file = VALIDATION_LINES_OUTPUT_DIR / f"{name}.gpkg"
             empty_lines_gdf = gpd.GeoDataFrame(
-                columns=["geometry", "digitiser_name"],
+                # pandas type hints reject a plain list here
+                columns=pd.Index(["geometry", "digitiser_name"]),
                 crs=output.crs,
             )
             empty_lines_gdf.to_file(

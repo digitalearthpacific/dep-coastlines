@@ -22,20 +22,20 @@ class CoastlineWriter(Writer):
 
     def write(
         self,
-        output: tuple[Dataset, GeoDataFrame, GeoDataFrame | None],
+        data: tuple[Dataset, GeoDataFrame, GeoDataFrame | None],
         item_id: str,
     ) -> list[str]:
         """Write the water index raster, coastlines and rates of change.
 
         Args:
-            output: The water index, coastlines and (optional) rates of change
+            data: The water index, coastlines and (optional) rates of change
                 points, as returned by :class:`Cleaner`.
             item_id: The id of the tile.
 
         Returns:
             The paths of the written files.
         """
-        water_index, contours, rates_of_change = output
+        water_index, contours, rates_of_change = data
         paths = [
             self._write(water_index, item_id, ".tif", use_odc_writer=False),
             self._write_vector(

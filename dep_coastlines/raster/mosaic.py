@@ -1,6 +1,6 @@
 """This module contains functionality to create annual tide-corrected mosaics."""
 
-from typing import Iterable, Tuple
+from typing import Iterable, Tuple, cast
 
 import geopandas as gpd
 from dep_tools.exceptions import NoOutputError
@@ -36,7 +36,10 @@ class MosaicProcessor(LandsatProcessor):
         super().__init__(scale_and_offset=True, **kwargs)
         self._tides = all_tides
 
-    def process(self, xr: Dataset, area: gpd.GeoDataFrame) -> Dataset | None:
+    # Unlike the base class, this also takes the area to clip to
+    def process(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, xr: Dataset, area: gpd.GeoDataFrame
+    ) -> Dataset | None:
         """Create the mosaic.
 
         The input data is clipped to the area, then cloud-masked. Masks
@@ -77,7 +80,8 @@ class MosaicProcessor(LandsatProcessor):
             drop=True,
         )
         # Do the cloud mask first before scale and offset are done
-        xr = super().process(mask_clouds_by_day(xr)).drop_duplicates(...)
+        # The base class returns the same type it is given
+        xr = cast(Dataset, super().process(mask_clouds_by_day(xr))).drop_duplicates(...)
         self._tides["time"] = self._tides.time.astype(xr.time.dtype)
         xr = filter_by_tides(xr, self._tides)
 
@@ -96,7 +100,7 @@ class MosaicProcessor(LandsatProcessor):
         output_mad = mad(xr, output).astype("float32")
 
         output_mad = output_mad.rename(
-            dict((variable, variable + "_mad") for variable in output_mad)
+            dict((variable, f"{variable}_mad") for variable in output_mad)
         )
         output = output.merge(output_mad)
         output["count"] = xr.nir08.count("time").fillna(0).astype("int16")
@@ -153,11 +157,11 @@ def mask_clouds_by_day(
         return xr
 
 
-def mad(da: DataArray, median_da: DataArray) -> DataArray:
+def mad(da: Dataset, median_da: Dataset) -> Dataset:
     """Calculate median absolute deviation (MAD).
 
     Args:
-        da: A DataArray with a "time" dimension.
+        da: A Dataset with a "time" dimension.
         median_da: The median of that array, over time.
 
     Returns:

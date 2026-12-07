@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 from xml.etree import ElementTree as ET
 
 import geopandas as gpd
@@ -12,12 +13,14 @@ def prep_xml():
     records = []
     for xml_file in Path("dep_coastlines/validation/imagery_xml").glob("*"):
         root = ET.parse(xml_file).getroot()
-        mpp = {e.tag: e.text for e in root.findall("./IMD/MAP_PROJECTED_PRODUCT/")}
+        mpp = {
+            e.tag: e.text or "" for e in root.findall("./IMD/MAP_PROJECTED_PRODUCT/")
+        }
         if not "EARLIESTACQTIME" in mpp or not "MAPZONE" in mpp:
             print(xml_file)  # 6 files
             continue
 
-        record = dict(
+        record: dict[str, Any] = dict(
             image_id=root.findall("./IMD/PRODUCTORDERID")[0].text,
             product_level=root.findall("./IMD/PRODUCTLEVEL")[0].text,
             path=str(xml_file),
