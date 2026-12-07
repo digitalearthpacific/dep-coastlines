@@ -85,14 +85,22 @@ def load_coastlines_raster_for_geometry(geometry, year, grid=None) -> DataArray:
         da_year.attrs["long_name"] = None
         return da_year  # .rio.clip([geometry.to_crs(da_year.rio.crs).union_all()])
 
+    # dep-tools annotates item_id as a one-element tuple, but tile ids are
+    # (column, row) pairs
     if len(indices) > 1:
         arrays = [
-            load_file(f"{HTTPS_PREFIX}/{itemPath.path(item_id)}", year)
+            load_file(
+                f"{HTTPS_PREFIX}/{itemPath.path(item_id)}",  # pyright: ignore[reportArgumentType]
+                year,
+            )
             for item_id in indices
         ]
         return merge_arrays(arrays)
 
-    return load_file(f"{HTTPS_PREFIX}/{itemPath.path(indices[0])}", year)
+    return load_file(
+        f"{HTTPS_PREFIX}/{itemPath.path(indices[0])}",  # pyright: ignore[reportArgumentType]
+        year,
+    )
 
 
 def _get_da(gdf, crs=None, time=None):
@@ -119,8 +127,8 @@ def mean_tide_cutoffs(gdf: gpd.GeoDataFrame) -> tuple[DataArray, DataArray]:
     tides modelled across the Landsat record, and average them."""
     # Landsat revisit time
     all_time = pd.date_range(start="1984", end="2025", freq="16d").tolist()
-    mins = []
-    maxes = []
+    mins: list[DataArray] = []
+    maxes: list[DataArray] = []
     for i in range(len(gdf)):
         tides = make_tides(gdf.iloc[[i]], crs=3832, time=all_time)
         # First arg is not used

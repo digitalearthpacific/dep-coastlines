@@ -73,6 +73,7 @@ class MosaicProcessor(LandsatProcessor):
         """
         # Clip the input to the given area, to reduce computation size
         # for tiles with limited coastal areas.
+        assert xr.rio.crs is not None
         xr = xr.rio.clip(
             area.to_crs(xr.rio.crs).geometry,
             all_touched=True,

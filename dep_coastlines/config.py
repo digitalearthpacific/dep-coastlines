@@ -10,8 +10,10 @@ BUCKET = "dep-public-staging"
 OUTPUT_CRS = 3832
 """int: The EPSG code of the output CRS."""
 
-_region = "us-west-2"
-HTTPS_PREFIX = f"https://{BUCKET}.s3.{_region}.amazonaws.com"
+REGION = "us-west-2"
+"""str: The AWS region of the output bucket."""
+
+HTTPS_PREFIX = f"https://{BUCKET}.s3.{REGION}.amazonaws.com"
 """str: The https domain for output data."""
 
 GRID_VERSION = "0.9"

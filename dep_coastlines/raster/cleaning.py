@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import overload
+from typing import cast, overload
 
 import geopandas as gpd
 import numpy as np
@@ -27,13 +27,15 @@ def prepare_water_index(water_index: DataArray) -> DataArray:
     Returns:
         The smoothed water index, null where the input was not finite.
     """
-    return (
+    smoothed = (
         water_index.where(isfinite(water_index))
         .groupby("year")
         .map(smooth_gaussian)
         # The CRS is lost in the groupby
         .rio.write_crs(water_index.rio.crs)
     )
+    # rioxarray annotates write_crs as returning either type
+    return cast(DataArray, smoothed)
 
 
 def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
@@ -349,6 +351,7 @@ def load_land_additions(da: DataArray) -> DataArray:
         where a polygon covers the pixel. It is all false when no polygons
         fall within the bounds of `da`.
     """
+    assert da.rio.crs is not None
     additions = (
         # Relative to the repository, so this works from any directory
         gpd.read_file(Path(__file__).parents[2] / "data" / "land_areas_to_add.gpkg")

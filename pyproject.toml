@@ -9,7 +9,7 @@ description = "Shoreline mapping for Digital Earth Pacific"
 dynamic = ["version"]
 license = { file = "LICENSE" }
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "click>=8.2.1",
     "cloud-logger",
@@ -19,6 +19,7 @@ dependencies = [
     "dep-tools",
     "eo-tides>=0.8.2",
     "gdal==3.12.4",
+    "geocube>=0.7",
     "h5netcdf>=1.6.4",
     "joblib>=1.5.2",
     "llvmlite>=0.44.0",
@@ -26,7 +27,7 @@ dependencies = [
     "odc-geo>=0.4.10",
     "pyarrow>=21.0.0",
     "pyogrio>=0.11.1",
-    "rasterio==1.3.11",
+    "rasterio>=1.4",
     "scikit-learn>=1.7.1",
     "typer>=0.17.4",
     "xarray-spatial>=0.4.0",
@@ -54,8 +55,19 @@ pythonpath = ["scripts", "scripts/cloud_model"]
 # The tests import the scripts directly, as pytest does via pythonpath
 extraPaths = ["scripts", "scripts/cloud_model"]
 
+[tool.uv]
+# Only resolve for platforms the pipeline runs on
+environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
+# TEMPORARY: cloud-logger caps pandas below 3, which dep-tools needs, and
+# dep-tools requires botocore 1.44, which s3fs (via aiobotocore) does not support yet
+override-dependencies = [
+    "pandas>=3.1",
+    "botocore>=1.43.115,<1.43.118",
+    "boto3>=1.43.115,<1.43.118",
+]
+
 [tool.uv.sources]
-dep-tools = { git = "https://github.com/digitalearthpacific/dep-tools.git", tag = "v0.5.2" }
+dep-tools = { git = "https://github.com/digitalearthpacific/dep-tools.git", tag = "v0.6.2" }
 dea-coastlines = { git = "https://github.com/GeoscienceAustralia/dea-coastlines.git", tag = "3.0.1" }
 cloud-logger = { git = "https://github.com/jessjaco/cloud-logger.git" }
 
