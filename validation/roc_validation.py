@@ -4,7 +4,9 @@ import xarray as xr
 from coastlines.vector import annual_movements, calculate_regressions
 from rasterio.enums import Resampling
 from util import (
-    NEXT_GEN_COASTLINES_OUTPUT as coastlines_file,
+    ROC_VALIDATION_FILE,
+    S2_VALIDATION_LINES_FILE,
+    load_coastlines,
     load_coastlines_raster_for_geometry,
 )
 
@@ -12,22 +14,28 @@ from dep_coastlines.vector import calculate_rates_of_change
 
 
 def compare_roc(validation_contours):
-    print(validation_contours.set_id.iloc[0])
-    aoi = validation_contours.geometry.buffer(
-        distance=100, cap_style="flat"
-    ).unary_union.buffer(distance=-30)
+    """Compare rates of change from the coastlines with rates of change from
+    the validation lines at one site.
 
-    shorelines_gdf = gpd.read_file(
-        coastlines_file,
-        layer="shorelines_annual",
-        bbox=aoi.bounds,
-        engine="pyogrio",
-        use_arrow=True,
-    ).clip(aoi)
-    # need to sort here or all_time_stats doesn't always get all data
-    validation_shorelines = shorelines_gdf.loc[shorelines_gdf.year >= 2017].sort_values(
-        by="year"
+    The coastlines cover more years than the validation lines, so both rates
+    of change are calculated using only the years found in both. The latest
+    of those years is the baseline for both.
+    """
+    print(validation_contours.set_id.iloc[0])
+    aoi = gpd.GeoSeries(
+        validation_contours.buffer(distance=100, cap_style="flat")
+        .union_all()
+        .buffer(distance=-30),
+        crs=validation_contours.crs,
     )
+    shorelines_gdf = load_coastlines(aoi, buffer=None).clip(aoi)
+
+    years = sorted(set(validation_contours.year).intersection(shorelines_gdf.year))
+    validation_contours = validation_contours.loc[validation_contours.year.isin(years)]
+    # need to sort here or all_time_stats doesn't always get all data
+    validation_shorelines = shorelines_gdf.loc[
+        shorelines_gdf.year.isin(years)
+    ].sort_values(by="year")
 
     water_for_contours = (
         xr.concat(
@@ -35,13 +43,13 @@ def compare_roc(validation_contours):
                 load_coastlines_raster_for_geometry(
                     validation_contours, year
                 ).assign_coords(year=year)
-                for year in validation_contours.year
+                for year in years
             ],
             dim="year",
         )
         .to_dataset(name="twndwi")
         .fillna(1)
-        .rio.reproject(3832, resolution=5, resamplng=Resampling.bilinear)
+        .rio.reproject(3832, resolution=5, resampling=Resampling.bilinear)
     )
 
     points_gdf = calculate_rates_of_change(
@@ -54,7 +62,7 @@ def compare_roc(validation_contours):
         points_gdf[["uid", "geometry"]],
         validation_contours.set_index("year"),
         water_for_contours,
-        2024,
+        max(years),
         "twndwi",
         max_valid_dist=5000,
     )
@@ -77,7 +85,7 @@ def compare_roc(validation_contours):
 
 def main():
     df = (
-        gpd.read_file("data/validation/s2_validation_lines_2.gpkg")
+        gpd.read_file(S2_VALIDATION_LINES_FILE)
         .to_crs(3832)
         .groupby("set_id")
         .apply(
@@ -86,9 +94,8 @@ def main():
             )
         )
     )
-    gpd.GeoDataFrame(df.reset_index(), geometry="level_1").to_file(
-        "data/validation/rates_of_change_validation.gpkg"
-    )
+    ROC_VALIDATION_FILE.parent.mkdir(parents=True, exist_ok=True)
+    gpd.GeoDataFrame(df.reset_index(), geometry="level_1").to_file(ROC_VALIDATION_FILE)
 
 
 if __name__ == "__main__":
