@@ -1,6 +1,7 @@
 """Functions used in more than one place."""
 
 import re
+from pathlib import Path
 
 from cloud_logger import CsvLogger
 from dep_tools.namers import S3ItemPath
@@ -29,6 +30,17 @@ def coastlineItemPath(dataset_id: str, version: str, time: str) -> S3ItemPath:
     )
     namer.item_prefix = re.sub("_interim|_raw|_processed", "", namer.item_prefix)
     return namer
+
+
+def continental_gpkg(version: str) -> Path:
+    """The local continental GeoPackage of `version`, with the
+    shorelines_annual and rates_of_change layers."""
+    return continental_output_dir(version) / f"dep_ls_coastlines_{version}.gpkg"
+
+
+def continental_output_dir(version: str) -> Path:
+    """The local folder for the continental outputs of `version`."""
+    return Path(f"data/processed/{version}")
 
 
 def coastlineLogger(

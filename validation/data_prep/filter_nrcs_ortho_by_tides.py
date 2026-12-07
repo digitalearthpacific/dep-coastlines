@@ -6,12 +6,12 @@ import requests
 from dea_tools.spatial import xr_vectorize
 from timezonefinder import TimezoneFinder
 
+from dep_coastlines.common import continental_gpkg
 from dep_coastlines.grid import buffered_grid
-from validation.util import CURRENT_COASTLINES_OUTPUT, make_tides, mean_tide_cutoffs
+from validation.util import make_tides, mean_tide_cutoffs
 
 VALID_AREAS_OUTPUT_DIR = Path("data/validation/valid_areas/nrcs_ortho")
 VALIDATION_LINES_OUTPUT_DIR = Path("data/validation/validation_lines/nrcs_ortho")
-COASTLINES = gpd.read_file(CURRENT_COASTLINES_OUTPUT)
 
 OVERWRITE = True
 
@@ -70,8 +70,13 @@ def areas_near_mean_tide(gdf):
     return gdf.overlay(valid_areas_gdf.to_crs(gdf.crs), how="intersection")
 
 
-def areas_with_coastlines(gdf, coastlines=COASTLINES):
+def areas_with_coastlines(gdf):
     if len(gdf) > 0:
+        # A fixed version, so the validation areas don't depend on the
+        # version being validated
+        coastlines = gpd.read_file(
+            continental_gpkg("0-7-0-54"), layer="shorelines_annual", bbox=gdf
+        )
         year = pd.DatetimeIndex(gdf.acq_date)[0].year
         return (
             gpd.sjoin(

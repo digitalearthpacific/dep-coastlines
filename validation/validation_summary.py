@@ -5,6 +5,13 @@ import plotnine as pn
 from annual_validation import load_validation_data
 from coastlines.validation import deacl_val_stats
 from sklearn.metrics import r2_score
+from util import (
+    ANNUAL_LINES_OF_DIFFERENCE_FILE,
+    ROC_VALIDATION_FILE,
+    S2_VALIDATION_LINES_FILE,
+    VALIDATION_FIGURES_DIR,
+    VALIDATION_OUTPUT_DIR,
+)
 
 
 def calculate_roc_stats(sets):
@@ -32,7 +39,10 @@ def calculate_roc_stats(sets):
             #                y=25,
             #            )
         )
-        plot.save(f"docs/{set_name}_rates_of_change_validation.png", dpi=300)
+        plot.save(
+            VALIDATION_FIGURES_DIR / f"{set_name}_rates_of_change_validation.png",
+            dpi=300,
+        )
 
         plot_by_set = (
             pn.ggplot(d, pn.aes(x=d.val_rate_time, y=d.cl_rate_time, fill=d.set_id))
@@ -41,7 +51,9 @@ def calculate_roc_stats(sets):
             + pn.labs(x="Validation ROC", y="DEP Coastlines ROC")
         )
         plot_by_set.save(
-            f"docs/{set_name}_rates_of_change_validation_by_set.png", dpi=300
+            VALIDATION_FIGURES_DIR
+            / f"{set_name}_rates_of_change_validation_by_set.png",
+            dpi=300,
         )
 
         return stats
@@ -53,7 +65,7 @@ def calculate_roc_stats(sets):
 
 def annual_validation_summary():
     remove_bias = False
-    validation_lines = gpd.read_file("data/validation/annual_lines_of_difference.gpkg")
+    validation_lines = gpd.read_file(ANNUAL_LINES_OF_DIFFERENCE_FILE)
 
     set_stats = validation_lines.groupby("set_id").apply(
         lambda set: deacl_val_stats(
@@ -70,7 +82,7 @@ def annual_validation_summary():
         remove_bias=remove_bias,
     )
     stats = pd.concat([set_stats, total_stats.to_frame(name="all").T])
-    stats.to_csv("data/validation/annual_stats.csv")
+    stats.to_csv(VALIDATION_OUTPUT_DIR / "annual_stats.csv")
 
 
 def calculate_site_centroids():
@@ -90,26 +102,26 @@ def calculate_site_centroids():
 
 
 def calculate_length_of_validation_lines():
-    validation_data = load_validation_data()
-    # JA did it all
-    roc_data = validation_data[validation_data.digitiser_name.isna()]
+    roc_data = gpd.read_file(S2_VALIDATION_LINES_FILE)
     km_per_meter = 1 / 1000
     total_km = roc_data.geometry.length.sum() * km_per_meter
     print(f"Total length of roc validation data: {total_km:.2f}")
-    number_of_years = 8
+    number_of_years = roc_data.year.nunique()
     print(f"KM per year: {total_km / number_of_years:.2f}")
 
 
 def main():
-    roc_data = gpd.read_file("data/validation/rates_of_change_validation.gpkg")
-    roc_data = roc_data[
+    VALIDATION_FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    roc_data = gpd.read_file(ROC_VALIDATION_FILE)
+    roc_data = roc_data.loc[
         ~roc_data.cl_sig_time.isnull() & ~roc_data.val_sig_time.isnull()
     ]
     roc_sets = dict(
-        all_transects=roc_data, significant_trends=roc_data[roc_data.cl_sig_time < 0.01]
+        all_transects=roc_data,
+        significant_trends=roc_data.loc[roc_data.cl_sig_time < 0.01],
     )
     roc_stats = calculate_roc_stats(roc_sets)
-    roc_stats.to_csv("data/validation/roc_validation_summary.csv", index=True)
+    roc_stats.to_csv(VALIDATION_OUTPUT_DIR / "roc_validation_summary.csv", index=True)
     annual_validation_summary()
     calculate_site_centroids()
     calculate_length_of_validation_lines()
