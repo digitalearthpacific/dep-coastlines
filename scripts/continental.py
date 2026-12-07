@@ -40,7 +40,11 @@ from pyogrio.errors import DataSourceError
 from s3fs import S3FileSystem
 from shapely.geometry.point import Point
 
-from dep_coastlines.common import coastlineItemPath
+from dep_coastlines.common import (
+    coastlineItemPath,
+    continental_gpkg,
+    continental_output_dir,
+)
 from dep_coastlines.config import (
     BUCKET,
     HTTPS_PREFIX,
@@ -170,13 +174,13 @@ def continental_cli(
     # version
     if continental_version is None:
         continental_version = vector_version
-    output_dir = Path(f"data/processed/{continental_version}")
+    output_dir = continental_output_dir(continental_version)
     output_dir.mkdir(exist_ok=True, parents=True)
     log.info(f"Writing data to {output_dir}")
 
     # Output path for geopackage and zipped shapefiles
-    OUTPUT_GPKG = output_dir / f"dep_ls_coastlines_{continental_version}.gpkg"
-    OUTPUT_SHPS = output_dir / f"dep_ls_coastlines_{continental_version}.shp.zip"
+    OUTPUT_GPKG = continental_gpkg(continental_version)
+    OUTPUT_SHPS = OUTPUT_GPKG.with_suffix(".shp.zip")
 
     #################
     # Merge vectors #
@@ -452,9 +456,7 @@ def continental_cli(
 
     if include_tiles:
         log.info("Generating tiles with tippecanoe")
-        OUTPUT_TILES = (
-            Path(output_dir) / f"dep_ls_coastlines_{continental_version}.pmtiles"
-        )
+        OUTPUT_TILES = OUTPUT_GPKG.with_suffix(".pmtiles")
         build_tiles(OUTPUT_GPKG, OUTPUT_TILES)
 
     upload_dir(output_dir, continental_version)

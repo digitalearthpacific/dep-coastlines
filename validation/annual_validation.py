@@ -8,7 +8,12 @@ from rasterio.enums import Resampling
 from shapely.geometry import LineString, MultiPoint, Point
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
-from util import load_coastlines, load_coastlines_raster_for_geometry
+from util import (
+    ANNUAL_LINES_OF_DIFFERENCE_FILE,
+    S2_VALIDATION_LINES_FILE,
+    load_coastlines,
+    load_coastlines_raster_for_geometry,
+)
 
 
 def load_validation_data():
@@ -45,7 +50,7 @@ def load_validation_data():
         ]
     ).to_crs(3832)
 
-    s2_validation_lines = gpd.read_file("data/validation/s2_validation_lines_2.gpkg")
+    s2_validation_lines = gpd.read_file(S2_VALIDATION_LINES_FILE)
     return pd.concat([validation_lines, s2_validation_lines])
 
 
@@ -117,13 +122,14 @@ def main():
     all_lines = (
         validation_lines.groupby(["set_id", "year"]).apply(
             lambda set: generate_lines_of_difference(
-                set, load_coastlines(set, year=set.year.iloc[0], use_next_gen=True)
+                set, load_coastlines(set, year=set.year.iloc[0])
             )
         )
         # add set_id back as a column
         .reset_index()
     )
-    output_file = "data/validation/annual_lines_of_difference.gpkg"
+    output_file = ANNUAL_LINES_OF_DIFFERENCE_FILE
+    output_file.parent.mkdir(parents=True, exist_ok=True)
     all_lines.to_file(output_file)
 
 

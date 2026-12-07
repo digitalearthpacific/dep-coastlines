@@ -1,5 +1,7 @@
 """Utility functions."""
 
+from pathlib import Path
+
 import geopandas as gpd
 import netCDF4  # see note in calculate_tides.py
 import pandas as pd
@@ -13,7 +15,7 @@ from retry import retry
 from rioxarray.merge import merge_arrays
 from xarray import DataArray, concat
 
-from dep_coastlines.common import coastlineItemPath
+from dep_coastlines.common import coastlineItemPath, continental_gpkg
 from dep_coastlines.config import (
     HTTPS_PREFIX,
     VECTOR_DATASET_ID,
@@ -23,9 +25,16 @@ from dep_coastlines.config import (
 from dep_coastlines.grid import buffered_grid
 from dep_coastlines.tide_utils import tides_lowres
 
-# Local copies of earlier continental outputs, compared against in validation
-CURRENT_COASTLINES_OUTPUT = "data/processed/0-7-0-54/dep_ls_coastlines_0-7-0-54.gpkg"
-NEXT_GEN_COASTLINES_OUTPUT = "data/processed/0.8.2/dep_ls_coastlines_0.8.2.gpkg"
+# Lines digitised from Sentinel-2 mosaics, used for rates of change validation
+S2_VALIDATION_LINES_FILE = Path("data/validation/s2_validation_lines_2.gpkg")
+
+# Validation results are kept per coastlines version
+VALIDATION_OUTPUT_DIR = Path("data/validation") / VECTOR_VERSION
+VALIDATION_FIGURES_DIR = Path("docs/validation") / VECTOR_VERSION
+ANNUAL_LINES_OF_DIFFERENCE_FILE = (
+    VALIDATION_OUTPUT_DIR / "annual_lines_of_difference.gpkg"
+)
+ROC_VALIDATION_FILE = VALIDATION_OUTPUT_DIR / "rates_of_change_validation.gpkg"
 
 
 @retry(tries=3)
@@ -33,15 +42,17 @@ def load_coastlines(
     geom,
     layer: str = "shorelines_annual",
     year: int | None = None,
-    buffer: float = 100,
-    use_next_gen: bool = False,
+    buffer: float | None = 100,
 ):
+    """Load coastlines from the local continental GeoPackage of
+    VECTOR_VERSION, within the bounds of `geom` buffered by `buffer`.
+
+    This expects the continental merge to have been run with the default
+    continental version, which is the vector version.
+    """
     buffered_geom = geom.buffer(buffer) if buffer is not None else geom
-    coastlines_file = (
-        NEXT_GEN_COASTLINES_OUTPUT if use_next_gen else CURRENT_COASTLINES_OUTPUT
-    )
     coastlines = gpd.read_file(
-        coastlines_file,
+        continental_gpkg(VECTOR_VERSION),
         layer=layer,
         bbox=(
             buffered_geom.total_bounds.tolist()
@@ -52,7 +63,7 @@ def load_coastlines(
         use_arrow=True,
     )
     if year:
-        coastlines = coastlines[coastlines.year == year]
+        coastlines = coastlines.loc[coastlines.year == year]
     return coastlines
 
 
