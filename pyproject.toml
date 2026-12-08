@@ -22,6 +22,8 @@ dependencies = [
     "h5netcdf>=1.6.4",
     "joblib>=1.5.2",
     "llvmlite>=0.44.0",
+    "lxml>=6.0",
+    "matplotlib>=3.10",
     "numba>=0.61.2",
     "odc-geo>=0.4.10",
     "pyarrow>=21.0.0",
@@ -84,6 +86,7 @@ dea-coastlines = { git = "https://github.com/GeoscienceAustralia/dea-coastlines.
 dev = [
     "black>=25.9.0",
     "isort>=7.0.0",
+    "lxml-stubs>=0.5.1",
     "plotnine>=0.15.0",
     "pre-commit>=4.6.2",
     "pyright[nodejs]>=1.1.406",
