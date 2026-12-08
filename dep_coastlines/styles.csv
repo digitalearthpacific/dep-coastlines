@@ -1337,6 +1337,9 @@ f_table_catalog,f_table_schema,f_table_name,f_geometry_column,styleName,styleQML
  <attributeactions>
   <defaultAction key=""Canvas"" value=""{00000000-0000-0000-0000-000000000000}""/>
  </attributeactions>
+ <attributetableconfig sortOrder=""1"" actionWidgetStyle=""dropDown"" sortExpression=""abs(&quot;rate_time&quot;)"">
+  <columns/>
+ </attributetableconfig>
  <conditionalstyles>
   <rowstyles/>
   <fieldstyles/>
@@ -3162,6 +3165,9 @@ def my_form_open(dialog, layer, feature):
  <attributeactions>
   <defaultAction key=""Canvas"" value=""{00000000-0000-0000-0000-000000000000}""/>
  </attributeactions>
+ <attributetableconfig sortOrder=""1"" actionWidgetStyle=""dropDown"" sortExpression=""abs(&quot;rate_time&quot;)"">
+  <columns/>
+ </attributetableconfig>
  <conditionalstyles>
   <rowstyles/>
   <fieldstyles/>
@@ -4987,6 +4993,9 @@ def my_form_open(dialog, layer, feature):
  <attributeactions>
   <defaultAction key=""Canvas"" value=""{00000000-0000-0000-0000-000000000000}""/>
  </attributeactions>
+ <attributetableconfig sortOrder=""1"" actionWidgetStyle=""dropDown"" sortExpression=""abs(&quot;rate_time&quot;)"">
+  <columns/>
+ </attributetableconfig>
  <conditionalstyles>
   <rowstyles/>
   <fieldstyles/>
@@ -6088,6 +6097,9 @@ def my_form_open(dialog, layer, feature):
  <attributeactions>
   <defaultAction value=""{00000000-0000-0000-0000-000000000000}"" key=""Canvas""/>
  </attributeactions>
+ <attributetableconfig sortOrder=""1"" actionWidgetStyle=""dropDown"" sortExpression=""abs(&quot;rate_time&quot;)"">
+  <columns/>
+ </attributetableconfig>
  <conditionalstyles>
   <rowstyles/>
   <fieldstyles/>
