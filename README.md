@@ -142,7 +142,10 @@ from the code you want to run.
    argo submit .argo/continental.yml
    ```
 
-7. **Publish** the map tiles to the public data bucket:
+7. **Validate** the release against hand-digitised shorelines (see
+   [Validating a release](#validating-a-release)) and compare the results
+   with the last release.
+8. **Publish** the map tiles to the public data bucket:
 
    ```bash
    argo submit .argo/copy_output_to_dep_open_data_bucket.yaml -p version=<VERSION>
@@ -195,7 +198,46 @@ is accepted to avoid reprocessing everything.
    argo submit .argo/vector.yml
    ```
 
-5. **Merge and publish**, as in steps 6 and 7 above.
+5. **Merge, validate and publish**, as in steps 6 to 8 above.
+
+## Validating a release
+
+Validation compares the coastlines of `VERSION` with shorelines digitised by
+hand, in two ways:
+
+- **Shoreline positions**, using lines digitised from 30 cm NRCS orthoimagery
+  (2022 and 2023) of Guam, American Samoa, the Northern Mariana Islands and
+  the Marshall Islands, plus a 2012 WorldView image of the Federated States
+  of Micronesia. `validation/annual_validation.py` measures the
+  distance between each line and the coastline of the same year.
+- **Rates of change**, using lines digitised from annual Sentinel-2 mosaics
+  (2017 to 2024) at selected sites, in
+  `data/validation/s2_validation_lines_2.gpkg`.
+  `validation/roc_validation.py` compares their rate of change with the
+  coastlines' rate over the same years.
+
+The validation lines are kept locally under `data/validation/`, which is not
+in git. The coastlines are read from the continental GeoPackage at
+`data/processed/<VERSION>/dep_ls_coastlines_<VERSION>.gpkg`. If the
+continental merge ran on Argo, download it first from
+`dep-public-staging/dep_ls_coastlines/processed/<VERSION>/`. The per-tile
+coastline rasters are read from S3.
+
+Run all the steps from the repository root with:
+
+```bash
+bash validation/process_validation.sh
+```
+
+Results are written to `data/validation/<VERSION>/` (the lines of difference
+and rates of change comparisons, plus `annual_stats.csv` and
+`roc_validation_summary.csv`). Figures go to `docs/validation/<VERSION>/`.
+
+To add validation sites, the scripts in `validation/data_prep/` make the
+imagery to digitise from: `s2_annual_composites.py` makes the Sentinel-2
+mosaics, and `filter_nrcs_ortho_by_tides.py` finds the parts of each
+orthoimage taken near mean tide. Run them with `PYTHONPATH=.` from the
+repository root, since they import `validation.util`.
 
 ## Checking progress
 

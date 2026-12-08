@@ -11,7 +11,7 @@ from validation.util import make_tides, mean_tide_cutoffs
 
 def prep_xml():
     records = []
-    for xml_file in Path("dep_coastlines/validation/imagery_xml").glob("*"):
+    for xml_file in Path("validation/imagery_xml").glob("*"):
         root = ET.parse(xml_file).getroot()
         mpp = {
             e.tag: e.text or "" for e in root.findall("./IMD/MAP_PROJECTED_PRODUCT/")
