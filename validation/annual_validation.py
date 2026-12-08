@@ -11,6 +11,7 @@ from shapely.ops import nearest_points
 from util import (
     ANNUAL_LINES_OF_DIFFERENCE_FILE,
     S2_VALIDATION_LINES_FILE,
+    VALIDATION_LINES_DIR,
     load_coastlines,
     load_coastlines_raster_for_geometry,
 )
@@ -19,27 +20,29 @@ from util import (
 def load_validation_data():
     files = [
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/21Apr2025/guam_vivid_2022_30cm_SK.gpkg",
+            "path": VALIDATION_LINES_DIR / "guam_vivid_2022_30cm_SK.gpkg",
             # TODO: Get year from metadata (may differ from date of release)
             "year": 2022,
         },
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/17Mar2025/american_samoa_vivid_2022_30cm_lines_KR.gpkg",
+            "path": VALIDATION_LINES_DIR
+            / "american_samoa_vivid_2022_30cm_lines_KR.gpkg",
             "year": 2022,
         },
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/17Mar2025/american_samoa_vivid_2022_30cm_mw.gpkg",
+            "path": VALIDATION_LINES_DIR / "american_samoa_vivid_2022_30cm_mw.gpkg",
             "year": 2022,
         },
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/17Mar2025/cnmi_vivid_2022_30cm_ELB_110325.gpkg",
+            "path": VALIDATION_LINES_DIR / "cnmi_vivid_2022_30cm_ELB_110325.gpkg",
             "year": 2022,
         },
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/marshall_islands_vivid_2023_30cm_Jesse.gpkg",
+            "path": VALIDATION_LINES_DIR
+            / "marshall_islands_vivid_2023_30cm_Jesse.gpkg",
             "year": 2023,
         },
-        {"path": "data/validation/validation_lines/WV12DEC13015047.gpkg", "year": 2012},
+        {"path": VALIDATION_LINES_DIR / "WV12DEC13015047.gpkg", "year": 2012},
     ]
     validation_lines = pd.concat(
         [

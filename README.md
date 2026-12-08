@@ -211,17 +211,15 @@ hand, in two ways:
   of Micronesia. `validation/annual_validation.py` measures the
   distance between each line and the coastline of the same year.
 - **Rates of change**, using lines digitised from annual Sentinel-2 mosaics
-  (2017 to 2024) at selected sites, in
-  `data/validation/s2_validation_lines_2.gpkg`.
+  (2017 to 2024) at selected sites.
   `validation/roc_validation.py` compares their rate of change with the
   coastlines' rate over the same years.
 
-The validation lines are kept locally under `data/validation/`, which is not
-in git. The coastlines are read from the continental GeoPackage at
-`data/processed/<VERSION>/dep_ls_coastlines_<VERSION>.gpkg`. If the
-continental merge ran on Argo, download it first from
-`dep-public-staging/dep_ls_coastlines/processed/<VERSION>/`. The per-tile
-coastline rasters are read from S3.
+The digitised lines are in `validation/lines/`. The coastlines come from the
+continental GeoPackage of `VERSION`. It is downloaded from
+`dep-public-staging/dep_ls_coastlines/processed/<VERSION>/` to
+`data/processed/<VERSION>/` the first time (a few GB), and reused after that.
+The per-tile coastline rasters are read from S3.
 
 Run all the steps from the repository root with:
 

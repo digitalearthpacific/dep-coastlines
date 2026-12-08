@@ -42,6 +42,11 @@ def continental_gpkg(version: str) -> Path:
     return continental_output_dir(version) / f"dep_ls_coastlines_{version}.gpkg"
 
 
+def continental_s3_folder(version: str) -> str:
+    """The S3 folder (bucket and prefix) of the continental outputs of `version`."""
+    return f"{config.BUCKET}/dep_ls_coastlines/processed/{version}"
+
+
 def continental_output_dir(version: str) -> Path:
     """The local folder for the continental outputs of `version`."""
     return Path(f"data/processed/{version}")
