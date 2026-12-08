@@ -10,6 +10,7 @@ from pystac import Item
 
 from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import HTTPS_PREFIX, MOSAIC_DATASET_ID, MOSAIC_VERSION
+from dep_coastlines.io.source_items import landsat_source_items
 from dep_coastlines.raster.water_indices import mndwi, ndwi, nirwi, twndwi
 from dep_coastlines.time_utils import composite_from_years
 
@@ -40,6 +41,10 @@ class MultiyearMosaicLoader(Loader):
             if isinstance(years_per_composite, int)
             else years_per_composite
         )
+        self.landsat_items: list[dict] = []
+        """The Landsat scenes the mosaics of the last :meth:`load` were made
+        from, as STAC Item dicts without repeats."""
+        self._mosaic_items: list[Item] = []
 
     def _load_composite_set(self, area, years_per_composite) -> xr.Dataset:
         dss: list[xr.Dataset] = []
@@ -55,6 +60,8 @@ class MultiyearMosaicLoader(Loader):
             ds = loader.load(area)
             if ds is not None:
                 dss.append(ds.assign_coords({"year": datetime}))
+            if loader.stac_item is not None:
+                self._mosaic_items.append(loader.stac_item)
 
         output = xr.concat(dss, dim="year")
         # Calculate different water indices
@@ -75,6 +82,8 @@ class MultiyearMosaicLoader(Loader):
 
         :class:`MosaicLoader` loads data for each year of each composite length.
 
+        Also sets :attr:`landsat_items` from the mosaics loaded.
+
         Args:
             areas: Passed to :func:`MosaicLoader.load()`.
 
@@ -82,10 +91,12 @@ class MultiyearMosaicLoader(Loader):
             A single Dataset if one composite length was requested, otherwise
             a list of Datasets ordered from shortest to longest composite.
         """
+        self._mosaic_items = []
         composite_sets = [
             self._load_composite_set(areas, years_per_composite)
             for years_per_composite in self._years_per_composite
         ]
+        self.landsat_items = landsat_source_items(self._mosaic_items)
         return composite_sets[0] if len(composite_sets) == 1 else composite_sets
 
 
@@ -93,15 +104,19 @@ class MosaicLoader(Loader):
     def __init__(self, itempath: GenericItemPath):
         super().__init__()
         self._itempath = itempath
+        self.stac_item: Item | None = None
+        """The STAC Item of the mosaic last loaded, if it was found."""
 
     def load(self, areas):  # pyright: ignore[reportIncompatibleMethodOverride]
         item_id = areas.index.to_numpy()[0]
         stac_path = self._itempath.stac_path(item_id)
+        self.stac_item = None
         try:
             stac_item = Item.from_file(f"{HTTPS_PREFIX}/{stac_path}")
         except Exception as e:
             warnings.warn("error from when loading stac item: {}".format(e))
             return None
+        self.stac_item = stac_item
 
         output = odc.stac.load([stac_item], chunks=dict(x=2048, y=2048)).squeeze()
 

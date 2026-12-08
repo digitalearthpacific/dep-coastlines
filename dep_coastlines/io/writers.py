@@ -1,5 +1,8 @@
 """A :class:`Writer` object definition to write coastline raster & vector output data."""
 
+from collections.abc import Callable
+from typing import cast
+
 from coastlines.vector import vector_schema
 from dep_tools.aws import write_to_s3
 from dep_tools.namers import S3ItemPath
@@ -17,15 +20,25 @@ RATES_OF_CHANGE_EXT = "_roc.gpkg"
 
 
 class CoastlineWriter(Writer):
-    def __init__(self, itempath: S3ItemPath, **kwargs):
+    def __init__(
+        self,
+        itempath: S3ItemPath,
+        source_items: Callable[[], list[dict]] | None = None,
+        **kwargs,
+    ):
         """Initialize the writer.
 
         Args:
             itempath: Names the output files.
-            **kwargs: Passed to :func:`write_to_s3` for every output (e.g.
-                `overwrite`).
+            source_items: Called when writing, to get the Landsat scenes the
+                outputs were made from (e.g. the `landsat_items` of a
+                :class:`MultiyearMosaicLoader`). They are written to S3
+                directly, not through `kwargs`.
+            **kwargs: Passed to :func:`write_to_s3` for every other output
+                (e.g. `overwrite`).
         """
         self._itempath = itempath
+        self._source_items = source_items
         self._kwargs = kwargs
 
     def write(
@@ -79,7 +92,11 @@ class CoastlineWriter(Writer):
                 )
             )
         item = coastlines_stac_item(
-            self._itempath, item_id, raster_metadata, rates_of_change is not None
+            self._itempath,
+            item_id,
+            raster_metadata,
+            rates_of_change is not None,
+            source_items=self._source_items() if self._source_items else None,
         )
         stac_path = self._path(item_id, ".stac-item.json")
         self._write(item, stac_path)
@@ -128,6 +145,7 @@ def coastlines_stac_item(
     item_id,
     raster_metadata: dict | None,
     has_rates_of_change: bool,
+    source_items: list[dict] | None = None,
 ) -> Item:
     """A STAC Item for the outputs of one tile, as written by
     :class:`CoastlineWriter`.
@@ -140,10 +158,14 @@ def coastlines_stac_item(
             raster, as returned by :func:`write_to_s3` when it was written. If
             None, the raster is read from its URL instead.
         has_rates_of_change: Whether a rates of change file was written.
+        source_items: The Landsat scenes the outputs were made from. If
+            given, they are written as a stac-geoparquet file next to the
+            outputs, as for the mosaics.
 
     Returns:
-        The STAC Item, with assets for the water index raster and the
-        coastline and rates of change GeoPackages.
+        The STAC Item, with assets for the water index raster, the
+        coastline and rates of change GeoPackages and (if given) the list of
+        Landsat scenes.
     """
     # get_stac_item only uses the data for its asset names and dates, so one
     # empty variable stands for the multi-band raster
@@ -160,6 +182,8 @@ def coastlines_stac_item(
         raster_info={WATER_INDEX_ASSET: bands} if bands else None,
         file_info={WATER_INDEX_ASSET: metadata} if metadata else None,
         sample_cog_bytes=raster_bytes,
+        # list is invariant, so a list of dicts isn't a list of Items or dicts
+        source_items=cast(list[Item | dict] | None, source_items),
     )
 
     vector_assets: dict[str, tuple[str, str]] = dict(

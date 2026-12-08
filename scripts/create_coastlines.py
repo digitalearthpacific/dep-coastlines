@@ -79,7 +79,7 @@ def process_id(
         version=MOSAIC_VERSION,
     )
     processor = Cleaner(water_index=water_index)
-    writer = CoastlineWriter(namer)
+    writer = CoastlineWriter(namer, source_items=lambda: loader.landsat_items)
 
     # dep-tools types task ids as str, but its grids use (column, row) tuples.
     ErrorCategoryAreaTask(

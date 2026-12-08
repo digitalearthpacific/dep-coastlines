@@ -29,6 +29,7 @@ import fiona
 import geohash as gh
 import geopandas as gpd
 import pandas as pd
+import rustac
 from coastlines.utils import configure_logging
 from coastlines.vector import (
     change_regress,
@@ -54,6 +55,7 @@ from dep_coastlines.config import (
     VECTOR_START_YEAR,
     VECTOR_VERSION,
 )
+from dep_coastlines.io.source_items import combine_source_items
 from dep_coastlines.vector import calculate_roc_stats
 
 STYLES_FILE = "dep_coastlines/styles.csv"
@@ -196,8 +198,8 @@ def continental_cli(
             )
             fs = S3FileSystem(anon=False)
 
-            def vsicurl_paths(suffix):
-                """Find all tile GeoPackages ending in `suffix` as GDAL paths."""
+            def tile_urls(suffix):
+                """Find the URLs of all tile files ending in `suffix`."""
                 # glob gives a list of paths unless detail=True
                 paths = cast(
                     list[str],
@@ -205,18 +207,25 @@ def continental_cli(
                         f"{vectorItemPath.bucket}/{vectorItemPath._folder_prefix}/**/*{vectorItemPath.time}{suffix}"
                     ),
                 )
+                return [f"{HTTPS_PREFIX}/{path.split('/',1)[1]}" for path in paths]
+
+            def vsicurl_paths(suffix):
+                """Find all tile GeoPackages ending in `suffix` as GDAL paths."""
                 return " ".join(
-                    f"'/vsicurl?max_retry=3&url={HTTPS_PREFIX}/{path.split('/',1)[1]}'"
-                    for path in paths
-                    if path.endswith("gpkg")
+                    f"'/vsicurl?max_retry=3&url={url}'"
+                    for url in tile_urls(suffix)
+                    if url.endswith("gpkg")
                 )
 
             shoreline_paths = vsicurl_paths(".gpkg")
             ratesofchange_paths = vsicurl_paths("_roc.gpkg")
-            return shoreline_paths, ratesofchange_paths
+            source_items_urls = tile_urls("_source-items.parquet")
+            return shoreline_paths, ratesofchange_paths, source_items_urls
 
         # Setup input and output file paths
-        shoreline_paths, ratesofchange_paths = input_paths(vector_version)
+        shoreline_paths, ratesofchange_paths, source_items_urls = input_paths(
+            vector_version
+        )
 
         log.info(f"Found {len(shoreline_paths.split())} shoreline files to merge")
         log.info(
@@ -252,6 +261,12 @@ def continental_cli(
             f"-nln rates_of_change"
         )
         log.info("Merging rates of change points complete")
+
+        write_source_items(
+            source_items_urls,
+            OUTPUT_GPKG.with_name(f"{OUTPUT_GPKG.stem}_source-items.parquet"),
+            log,
+        )
 
     else:
         log.info("Skipping merge steps, using existing GeoPackage")
@@ -460,6 +475,22 @@ def continental_cli(
         build_tiles(OUTPUT_GPKG, OUTPUT_TILES)
 
     upload_dir(output_dir, continental_version)
+
+
+def write_source_items(tile_urls: list[str], output_file: Path, log) -> None:
+    """Write the Landsat scenes all tiles were made from, without repeats,
+    as a stac-geoparquet file.
+
+    Args:
+        tile_urls: The URLs of the tiles' lists of Landsat scenes.
+        output_file: The file to write.
+        log: Records how many scenes were found.
+    """
+    source_items = combine_source_items(tile_urls)
+    log.info(f"Found {len(source_items)} Landsat scenes in {len(tile_urls)} tiles")
+    # Tiles made before version 0.9 have no lists
+    if source_items:
+        rustac.write_sync(str(output_file), source_items)
 
 
 def build_tiles(output_gpkg: Path, output_file: Path) -> None:
