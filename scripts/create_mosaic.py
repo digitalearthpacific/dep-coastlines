@@ -6,6 +6,7 @@ from typing import Annotated, cast
 import boto3
 import geopandas as gpd
 from dask.distributed import Client
+from dep_tools.aws import object_exists
 from dep_tools.exceptions import EmptyCollectionError, NoOutputError
 from dep_tools.namers import S3ItemPath
 from dep_tools.parsers import bool_parser, datetime_parser
@@ -67,7 +68,9 @@ def process_id(
         overwrite: Whether to replace mosaics which already exist.
     """
     loader = ProjOdcLoader(
-        chunks=dict(band=1, time=1, x=8192, y=8192),
+        # Small spatial chunks, so the median over time only needs every scene
+        # of one block in memory, not of the whole tile
+        chunks=dict(band=1, time=1, x=1024, y=1024),
         resampling={"qa_pixel": "nearest", "*": "cubic"},
         fail_on_error=fail_on_read_error,
         bands=["qa_pixel", "nir08", "swir16", "swir22", "red", "blue", "green"],
@@ -93,6 +96,7 @@ def process_id(
         paths = _process_all_years(
             all_time=datetime,
             years=years,
+            overwrite=overwrite,
             area=area,
             itempath=namer,
             post_processor=post_processor,
@@ -113,6 +117,7 @@ def _process_all_years(
     all_time: str,
     itempath: S3ItemPath,
     years: str | None = None,
+    overwrite: bool = False,
     **kwargs,
 ) -> list[str]:
     """Process the requested years of data & write the output to S3.
@@ -122,6 +127,8 @@ def _process_all_years(
         all_time: As for :func:`process_id`.
         itempath: The ItemPath for the output.
         years: As for :func:`process_id`.
+        overwrite: As for :func:`process_id`. If false, periods whose STAC
+            Item already exists are skipped.
         **kwargs: Passed to :class:`dep_tools.task.AwsStacTask`.
 
     Returns:
@@ -151,6 +158,10 @@ def _process_all_years(
     for year in mosaic_periods(all_time, years):
         configure_s3_access(cloud_defaults=True, requester_pays=True)
         itempath.time = year.replace("/", "_")
+        # The writer computes a period before checking whether it exists, so
+        # check first. Retries then don't redo finished periods.
+        if not overwrite and is_written(itempath, kwargs["id"]):
+            continue
         try:
             paths += _run_single_task(
                 AwsStacTask(
@@ -190,6 +201,22 @@ def _run_single_task(task: AwsStacTask) -> list[str]:
     result = task.run()
     # Writers may return a single path or a list of paths.
     return [result] if isinstance(result, str) else list(result)
+
+
+def is_written(itempath: S3ItemPath, item_id: tuple[int, int]) -> bool:
+    """Whether the mosaic for `itempath`'s period is finished.
+
+    The STAC Item is written after the data, so its presence means the whole
+    period was written.
+
+    Args:
+        itempath: The ItemPath, with `time` set to the period.
+        item_id: The tile id.
+
+    Returns:
+        True if the STAC Item exists.
+    """
+    return object_exists(itempath.bucket, itempath.stac_path(item_id).lstrip("/"))
 
 
 def mosaic_periods(all_time: str, years: str | None = None) -> list[str]:
