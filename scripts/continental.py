@@ -212,9 +212,7 @@ def continental_cli(
             def vsicurl_paths(suffix):
                 """Find all tile GeoPackages ending in `suffix` as GDAL paths."""
                 return " ".join(
-                    f"'/vsicurl?max_retry=3&url={url}'"
-                    for url in tile_urls(suffix)
-                    if url.endswith("gpkg")
+                    f"'/vsicurl?max_retry=3&url={url}'" for url in tile_urls(suffix)
                 )
 
             shoreline_paths = vsicurl_paths(".gpkg")
@@ -262,7 +260,7 @@ def continental_cli(
         )
         log.info("Merging rates of change points complete")
 
-        write_source_items(
+        write_continental_source_items(
             source_items_urls,
             OUTPUT_GPKG.with_name(f"{OUTPUT_GPKG.stem}_source-items.parquet"),
             log,
@@ -477,7 +475,9 @@ def continental_cli(
     upload_dir(output_dir, continental_version)
 
 
-def write_source_items(tile_urls: list[str], output_file: Path, log) -> None:
+def write_continental_source_items(
+    tile_urls: list[str], output_file: Path, log
+) -> None:
     """Write the Landsat scenes all tiles were made from, without repeats,
     as a stac-geoparquet file.
 
@@ -488,6 +488,9 @@ def write_source_items(tile_urls: list[str], output_file: Path, log) -> None:
     """
     source_items = combine_source_items(tile_urls)
     log.info(f"Found {len(source_items)} Landsat scenes in {len(tile_urls)} tiles")
+    # Remove any list from an earlier run, so it isn't uploaded with these
+    # outputs if this run finds none
+    output_file.unlink(missing_ok=True)
     # Tiles made before version 0.9 have no lists
     if source_items:
         rustac.write_sync(str(output_file), source_items)

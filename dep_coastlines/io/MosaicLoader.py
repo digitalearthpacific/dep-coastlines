@@ -44,10 +44,17 @@ class MultiyearMosaicLoader(Loader):
         self.landsat_items: list[dict] = []
         """The Landsat scenes the mosaics of the last :meth:`load` were made
         from, as STAC Item dicts without repeats."""
-        self._mosaic_items: list[Item] = []
 
-    def _load_composite_set(self, area, years_per_composite) -> xr.Dataset:
+    def _load_composite_set(
+        self, area, years_per_composite
+    ) -> tuple[xr.Dataset, list[Item]]:
+        """Load the mosaics of one composite length.
+
+        Returns:
+            The mosaics, and the STAC Items of those that were found.
+        """
         dss: list[xr.Dataset] = []
+        mosaic_items: list[Item] = []
         for datetime in composite_from_years(
             datetime_parser(self._datetime), years_per_composite
         ):
@@ -57,11 +64,11 @@ class MultiyearMosaicLoader(Loader):
                 time=datetime.replace("/", "_"),
             )
             loader = MosaicLoader(itempath=itempath)
-            ds = loader.load(area)
-            if ds is not None:
+            stac_item = loader.stac_item(area)
+            if stac_item is not None:
+                mosaic_items.append(stac_item)
+                ds = loader.load_item(stac_item)
                 dss.append(ds.assign_coords({"year": datetime}))
-            if loader.stac_item is not None:
-                self._mosaic_items.append(loader.stac_item)
 
         output = xr.concat(dss, dim="year")
         # Calculate different water indices
@@ -72,7 +79,7 @@ class MultiyearMosaicLoader(Loader):
         if years_per_composite > 1:
             output = _set_year_to_middle_year(output)
 
-        return output
+        return output, mosaic_items
 
     # The dep_tools base method is unannotated, so pyright infers it returns None
     def load(  # pyright: ignore[reportIncompatibleMethodOverride]
@@ -91,12 +98,13 @@ class MultiyearMosaicLoader(Loader):
             A single Dataset if one composite length was requested, otherwise
             a list of Datasets ordered from shortest to longest composite.
         """
-        self._mosaic_items = []
-        composite_sets = [
-            self._load_composite_set(areas, years_per_composite)
-            for years_per_composite in self._years_per_composite
-        ]
-        self.landsat_items = landsat_source_items(self._mosaic_items)
+        composite_sets = []
+        mosaic_items = []
+        for years_per_composite in self._years_per_composite:
+            composite_set, items = self._load_composite_set(areas, years_per_composite)
+            composite_sets.append(composite_set)
+            mosaic_items += items
+        self.landsat_items = landsat_source_items(mosaic_items)
         return composite_sets[0] if len(composite_sets) == 1 else composite_sets
 
 
@@ -104,20 +112,26 @@ class MosaicLoader(Loader):
     def __init__(self, itempath: GenericItemPath):
         super().__init__()
         self._itempath = itempath
-        self.stac_item: Item | None = None
-        """The STAC Item of the mosaic last loaded, if it was found."""
 
     def load(self, areas):  # pyright: ignore[reportIncompatibleMethodOverride]
+        """Load the mosaic of the tile of `areas`, or None if it isn't found."""
+        stac_item = self.stac_item(areas)
+        return None if stac_item is None else self.load_item(stac_item)
+
+    def stac_item(self, areas) -> Item | None:
+        """The STAC Item of the mosaic of the tile of `areas`, or None (with a
+        warning) if it isn't found."""
         item_id = areas.index.to_numpy()[0]
         stac_path = self._itempath.stac_path(item_id)
-        self.stac_item = None
         try:
-            stac_item = Item.from_file(f"{HTTPS_PREFIX}/{stac_path}")
+            return Item.from_file(f"{HTTPS_PREFIX}/{stac_path}")
         except Exception as e:
             warnings.warn("error from when loading stac item: {}".format(e))
             return None
-        self.stac_item = stac_item
 
+    def load_item(self, stac_item: Item) -> xr.Dataset:
+        """Load the mosaic of `stac_item`, scaling the spectral bands to
+        reflectance."""
         output = odc.stac.load([stac_item], chunks=dict(x=2048, y=2048)).squeeze()
 
         output[
