@@ -122,3 +122,11 @@ spec:
       env:
         - name: DASK_ARRAY__RECHUNK__METHOD
           value: "tasks"
+        # GDAL's block cache defaults to 5% of the node's memory in every
+        # process and is never freed; 256 MB is plenty for one read at a time
+        - name: GDAL_CACHEMAX
+          value: "256"
+        # Return freed memory to the system. Dask sets this for its workers
+        # but not the main process.
+        - name: MALLOC_TRIM_THRESHOLD_
+          value: "65536"

@@ -1,10 +1,13 @@
 from datetime import datetime
 
 import pytest
-from create_mosaic import ItemFilterer, _run_single_task, mosaic_periods
+from create_mosaic import ItemFilterer, _run_single_task, is_written, mosaic_periods
 from dep_tools.exceptions import EmptyCollectionError
 from dep_tools.task import AwsStacTask
 from pystac import Item
+
+from dep_coastlines.common import coastlineItemPath
+from dep_coastlines.config import MOSAIC_DATASET_ID
 
 
 def _item(id: str, dt: datetime | None) -> Item:
@@ -97,3 +100,13 @@ def test_mosaic_periods_rejects_years_outside_the_period():
 def test_mosaic_periods_treats_empty_years_as_all_years():
     # Argo passes an empty string when no years are given
     assert mosaic_periods("2000", "") == mosaic_periods("2000")
+
+
+def test_is_written_finds_an_existing_period(existing_mosaic_version):
+    itempath = coastlineItemPath(MOSAIC_DATASET_ID, existing_mosaic_version, "2021")
+    assert is_written(itempath, (63, 19))
+
+
+def test_is_written_is_false_for_a_missing_period(existing_mosaic_version):
+    itempath = coastlineItemPath(MOSAIC_DATASET_ID, existing_mosaic_version, "1900")
+    assert not is_written(itempath, (63, 19))
