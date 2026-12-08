@@ -1,13 +1,9 @@
 # Digital Earth Pacific Coastlines
 
-This is a work-in-progress adaptation of [Digital Earth Australia (DEA)](https://github.com/GeoscienceAustralia/dea-coastlines) and [Digital Earth
-Africa
-Coastlines](https://github.com/digitalearthafrica/deafrica-coastlines) products
-for 22 Pacific Island Countries and Territories, including American Samoa, Cook Islands,
-Federated States of Micronesia, Fiji, French Polynesia, Guam, Kiribati, Marshall Islands,
-Nauru, New Caledonia, Niue, Northern Mariana Islands, Palau, Papua New Guinea, Pitcairn Islands, Samoa, Solomon Islands, Tokelau, Tonga, Tuvalu, Vanuatu, and Wallis And Futuna.
+This project creates a time series of coastline positions across 22 Pacific Island Countries and Territories using the available public archive of Landsat satellite data. Output includes annual water's edge shoreline positions as well as calculation of analysis of change at regular positions across the data record. The current version of the product is deployed on the [Digital Earth Pacific map viewer](https://maps.digitalearthpacific.org).
 
-Please refer to the following for a description of the
+The methods used are an adaptation of [Digital Earth Australia (DEA)](https://github.com/GeoscienceAustralia/dea-coastlines) and [Digital Earth
+Africa Coastlines](https://github.com/digitalearthafrica/deafrica-coastlines) products. Please refer to the following for a description of the
 algorithms on which we based this work:
 
 > Bishop-Taylor, R., Nanson, R., Sagar, S., Lymburner, L. (2021). Mapping
@@ -21,16 +17,50 @@ We have adapted the algorithms where necessary to account for differences in the
 study area and the available input datasets, as well as for performance. A full
 writeup is in process.
 
-The product is visible on the [Digital Earth Pacific](https://digitalearthpacific.org) [map interface](https://maps.digitalearthpacific.org).
-
 ## Data sources
 
-Land areas used to define where coastlines are mapped come from
-[GADM](https://gadm.org) 4.1, plus a small number of islands that GADM leaves
-out, taken from [OpenStreetMap](https://www.openstreetmap.org/copyright)
-(© OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/))
-via [Overture Maps](https://overturemaps.org). See `_osm_land_additions` in
-`dep_coastlines/grid.py`.
+### Inputs to the product
+
+- **Landsat imagery**: Landsat 5, 7, 8 and 9 Collection 2 Level-2 surface
+  reflectance, courtesy of the U.S. Geological Survey. Found with the
+  [USGS LandsatLook STAC API](https://landsatlook.usgs.gov/stac-server) and
+  read from the USGS requester-pays bucket on AWS.
+- **Tide heights**: the
+  [FES2022b ocean tide model](https://www.aviso.altimetry.fr/en/data/products/auxiliary-products/global-tide-fes/release-fes22.html)
+  (doi:[10.24400/527896/a01-2024.004](https://doi.org/10.24400/527896/a01-2024.004)),
+  produced by NOVELTIS, LEGOS, CLS and CNES and distributed by AVISO. The
+  extrapolated version is used, clipped to the Pacific (see
+  [Updating the tide model data](#updating-the-tide-model-data)).
+- **Land areas**, which define where coastlines are mapped:
+  [GADM](https://gadm.org) 4.1, plus a small number of islands that GADM
+  leaves out, taken from
+  [OpenStreetMap](https://www.openstreetmap.org/copyright)
+  (© OpenStreetMap contributors,
+  [ODbL](https://opendatacommons.org/licenses/odbl/)) via
+  [Overture Maps](https://overturemaps.org). See `_osm_land_additions` in
+  `dep_coastlines/grid.py`.
+- **Exclusive economic zones**, used to label each feature with its country
+  or territory: the [Marine Regions](https://www.marineregions.org) EEZ
+  boundaries from the Flanders Marine Institute
+  ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), stored in
+  the project bucket at `aoi/country_boundary_eez.gpkg`.
+- **Cloud model training points**: labelled by the project team on the
+  mosaics, in `scripts/cloud_model/cloud_model_training_points.gpkg`.
+
+### Validation data
+
+- **Sentinel-2 imagery**: Copernicus Sentinel-2 Level-2A data (2017 to
+  2024), found with [Earth Search](https://earth-search.aws.element84.com/v1).
+  Contains modified Copernicus Sentinel data. Rates-of-change validation
+  lines were digitised from annual mosaics of it.
+- **Orthoimagery**: 30 cm orthoimagery (2022 and 2023) from the
+  [USDA Natural Resources Conservation Service](https://nrcsgeoservices.sc.egov.usda.gov),
+  for Guam, American Samoa, the Northern Mariana Islands and the Marshall
+  Islands.
+- **WorldView imagery**: a 2012 WorldView scene of the Federated States of
+  Micronesia (© Maxar).
+
+The lines digitised from this imagery are in `validation/lines/`.
 
 
 ## How the processing works
@@ -47,44 +77,28 @@ except the last:
 3. **Continental** (`scripts/continental.py`): merges all tiles, adds
    hotspots, builds map tiles, and uploads the result.
 
-At scale, each stage runs as an Argo Workflow in `.argo/`. Each script can
-also be run for a single tile on your own machine (see
-[Running a single tile](#running-a-single-tile)).
+Each stage runs as an Argo Workflow in `.argo/`. Two steps (building the grid and
+validation) run on your own machine.
 
 ## Setup
 
-```bash
-uv sync
-```
+Processing is run via Argo. You will need:
 
-You will also need:
+- Access to the Argo server, to submit the workflows with `argo submit`.
+- For the steps that run locally, the Python environment (`uv sync`) and AWS
+  credentials that can write to the `dep-public-staging` bucket.
 
-- **AWS credentials** that can write to the `dep-public-staging` bucket and
-  read the requester-pays USGS Landsat bucket.
-- **Tide model data** in `data/raw/tidal_models`. Download the clipped copy
-  the same way the Docker image does:
-
-  ```bash
-  wget -nH -r --cut-dirs=1 -P data -i data/tide_data_urls.txt
-  ```
-
-  To rebuild that copy from the original FES2022b files, see
-  [Tide model data](#tide-model-data).
-- **The analysis grid** on S3. It already exists for the current
-  minor version (see [Generating the grid and land raster](#generating-the-grid-and-land-raster)).
-
-Argo runs the Docker image `ghcr.io/digitalearthpacific/dep-coastlines`.
-GitHub Actions builds it for each push to `main` and for each tag, tagged
+Argo uses the Docker image `ghcr.io/digitalearthpacific/dep-coastlines`.
+It is built on each push to `main` and for each tag, tagged
 with `git describe --tags`. Pass that tag as the `image-tag` parameter. The
-image holds the code and `dep_coastlines/config.py`, so **rebuild the image
-after any change to `config.py`**.
+image holds the code, `dep_coastlines/config.py` and the tide model data, so
+**rebuild the image after any change to `config.py`**.
 
 ## Where the settings live
 
-Versions and years are set only in `dep_coastlines/config.py`. The scripts
-and Argo workflows read them from there.
-
-There is one version, `VERSION` (e.g. `0.9.0`). The grid, mosaics and cloud
+Versions and years are set by `VERSION` in `dep_coastlines/config.py`.
+There is one version, but it is used differently in different processing steps.
+The grid, mosaics and cloud
 model use only its minor version (`0.9`), so they are shared by every patch
 release. The coastlines and published layers use the full version.
 
@@ -99,8 +113,8 @@ coastlines; the end year is also the rates-of-change baseline).
 
 ## Running everything from scratch
 
-Use this for a new minor version. For a patch release that only changes the
-coastlines, bump the patch and start at step 5. Argo commands assume you are
+Use this process for a new minor version. For a patch release that only changes the
+coastlines, bump the patch and start at step 4. Argo commands assume you are
 in the repo root. Each workflow needs `-p image-tag=<tag>`, the tag of an image built
 from the code you want to run.
 
@@ -114,38 +128,32 @@ from the code you want to run.
    argo submit .argo/raster.yml
    ```
 
-   Rerunning skips tiles that already finished. Check progress with
-   [`print_tasks.py`](#checking-progress).
-4. **Fit the cloud model** for the new mosaics. This reads the mosaics,
-   so it runs after step 3. It needs the training points in
-   `data/cloud_model_training_points.gpkg`:
-
-   ```bash
-   python scripts/cloud_model/prep_training_data.py
-   python scripts/cloud_model/fit_model.py
-   ```
-
-   Commit the new `dep_coastlines/cloud_model/cloud_model_<minor version>.joblib`,
-   then tag and push for a new image. The coastlines workflow checks for
-   the model first, and stops with an error naming these steps if it is
-   missing.
-5. **Make the coastlines** for every tile:
+   Rerunning skips tiles that already finished.
+4. **Make the coastlines** for every tile:
 
    ```bash
    argo submit .argo/vector.yml
    ```
 
-6. **Merge into continental layers** and upload them to
+   The workflow first fits the cloud model for the new mosaics, if there
+   isn't one yet. The model removes cloud left in the annual mosaics. It is
+   fitted from the training points in
+   `scripts/cloud_model/cloud_model_training_points.gpkg` and saved to
+   `dep-public-staging/dep_ls_coastlines/interim/cloud_model/<minor version>/`.
+   It stops with an error if a mosaic it needs is missing, so make sure step
+   3 finished first.
+
+5. **Merge into continental layers** and upload them to
    `dep-public-staging/dep_ls_coastlines/processed/<VERSION>/`:
 
    ```bash
    argo submit .argo/continental.yml
    ```
 
-7. **Validate** the release against hand-digitised shorelines (see
+6. **Validate** the release against hand-digitised shorelines (see
    [Validating a release](#validating-a-release)) and compare the results
    with the last release.
-8. **Publish** the map tiles to the public data bucket:
+7. **Publish** the map tiles to the public data bucket:
 
    ```bash
    argo submit .argo/copy_output_to_dep_open_data_bucket.yaml -p version=<VERSION>
@@ -198,7 +206,7 @@ is accepted to avoid reprocessing everything.
    argo submit .argo/vector.yml
    ```
 
-5. **Merge, validate and publish**, as in steps 6 to 8 above.
+5. **Merge, validate and publish**, as in steps 5 to 7 above.
 
 ## Validating a release
 
@@ -251,7 +259,18 @@ python scripts/print_tasks.py --dataset-id coastlines/interim/coastlines
 Add `--retry-errors False` to leave out tiles that failed, or
 `--skip-completed False` to list every tile.
 
-## Running a single tile
+## Other tools
+
+### Running a single tile locally
+
+Useful for debugging. Running the mosaics also needs the tide model data in
+`data/raw/tidal_models` (a copy clipped to the Pacific, as the Docker image
+uses) and AWS credentials that can read the requester-pays USGS Landsat
+bucket:
+
+```bash
+wget -nH -r --cut-dirs=1 -P data -i data/tide_data_urls.txt
+```
 
 Tiles are named by `--column` and `--row` in the analysis grid. Versions and
 years default to those in `config.py`.
@@ -267,10 +286,10 @@ python scripts/create_coastlines.py --column 63 --row 19
 python scripts/continental.py
 ```
 
-## Other tools
+### Updating the tide model data
 
-### Tide model data
-
+The Docker image and local runs use a copy of FES2022b clipped to the
+Pacific. To remake it, e.g. for a new tide model release,
 `scripts/download_fes2022b.sh` downloads the global
 [FES2022b tide model from AVISO](https://www.aviso.altimetry.fr/en/data/products/auxiliary-products/global-tide-fes/release-fes22.html)
 (doi:[10.24400/527896/a01-2024.004](https://doi.org/10.24400/527896/a01-2024.004)),

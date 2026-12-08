@@ -1,5 +1,6 @@
-"""Prepares the training data for the cloud model."""
+"""Prepare the training data for the cloud model."""
 
+from pathlib import Path
 from typing import cast
 
 import geopandas as gpd
@@ -7,20 +8,20 @@ import pandas as pd
 import xarray as xr
 
 from dep_coastlines.common import coastlineItemPath
-from dep_coastlines.config import (
-    CLOUD_MODEL_TRAINING_DATA_FILE,
-    MOSAIC_DATASET_ID,
-    MOSAIC_VERSION,
-)
+from dep_coastlines.config import MOSAIC_DATASET_ID, MOSAIC_VERSION
 from dep_coastlines.io import MosaicLoader
 
 
-def main() -> None:
-    """Extract mosaic values at the training points and save them to a CSV."""
-    input_file = f"data/cloud_model_training_points.gpkg"
-    training_points = gpd.read_file(input_file)
-    data = load_point_values(training_points)
-    data.reset_index(drop=True).to_csv(CLOUD_MODEL_TRAINING_DATA_FILE)
+def load_training_data() -> pd.DataFrame:
+    """Extract mosaic values at the training points.
+
+    Raises:
+        FileNotFoundError: If the mosaic for a training point is missing.
+    """
+    training_points = gpd.read_file(
+        Path(__file__).parent / "cloud_model_training_points.gpkg"
+    )
+    return load_point_values(training_points).reset_index(drop=True)
 
 
 def load_point_values(points: gpd.GeoDataFrame) -> pd.DataFrame:
@@ -152,7 +153,3 @@ def add_image_values(pts: gpd.GeoDataFrame, image: xr.Dataset) -> gpd.GeoDataFra
         pt_values_i.index = pts.index
 
     return pd.concat([pts, pt_values_i], axis=1).to_crs(4326)
-
-
-if __name__ == "__main__":
-    main()

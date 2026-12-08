@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import geopandas as gpd
 import numpy as np
 import pandas as pd
@@ -6,10 +8,12 @@ import rioxarray as rx
 import xarray as xr
 from dask.distributed import Client
 from dep_tools.task import NoOutputError
+from fit_model import train
+from joblib import dump
 from shapely.geometry import box
 
 from dep_coastlines.common import coastlineItemPath
-from dep_coastlines.config import VECTOR_DATASET_ID, cloud_model_file
+from dep_coastlines.config import VECTOR_DATASET_ID
 from dep_coastlines.grid import grid_is_built
 from dep_coastlines.io import MultiyearMosaicLoader
 from dep_coastlines.vector import (
@@ -21,6 +25,10 @@ from dep_coastlines.vector import (
 
 # A small island in the northwest corner of the test tile (see conftest.py).
 # The window is in pixels of the tile's 30 m grid and in its CRS (EPSG:32660).
+# A sample of real training data, shared with the cloud model tests
+CLOUD_MODEL_TRAINING_DATA = (
+    Path(__file__).parent / "fixtures" / "cloud_model_training_data.csv"
+)
 PIXEL_WINDOW = dict(x=slice(0, 350), y=slice(0, 600))
 WINDOW_BOUNDS = (561_570, -2_060_910, 572_070, -2_042_910)
 
@@ -183,8 +191,11 @@ def test_add_attributes_adds_eez_territory(existing_coastlines, existing_roc_poi
 
 # Cleaner
 @pytest.fixture(scope="module")
-def cleaner_model_file(existing_mosaic_version):
-    return cloud_model_file(existing_mosaic_version)
+def cleaner_model_file(tmp_path_factory):
+    # Fitted from a sample of real training data, so no saved model is needed
+    model_file = tmp_path_factory.mktemp("cloud_model") / "cloud_model.joblib"
+    dump(train(pd.read_csv(CLOUD_MODEL_TRAINING_DATA)), model_file)
+    return model_file
 
 
 @pytest.fixture(scope="module")

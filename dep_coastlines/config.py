@@ -39,19 +39,17 @@ CLOUD_MODEL_VERSION = MOSAIC_VERSION
 """str: The version of the cloud model. It matches the mosaic version, since
 the model is trained on and applied to those mosaics."""
 
-
-def cloud_model_file(version: str) -> Path:
-    """The fitted cloud model for `version`. Kept in the package so it ships
-    with the code."""
-    return Path(__file__).parent / "cloud_model" / f"cloud_model_{version}.joblib"
-
-
-CLOUD_MODEL_FILE = cloud_model_file(CLOUD_MODEL_VERSION)
-"""Path: The fitted cloud model for the current version."""
-CLOUD_MODEL_TRAINING_DATA_FILE = Path(
-    f"data/cloud_model_training_data_{CLOUD_MODEL_VERSION}.csv"
+_CLOUD_MODEL_FOLDER = (
+    f"dep_ls_coastlines/interim/cloud_model/{CLOUD_MODEL_VERSION.replace('.', '-')}"
 )
-"""Path: Mosaic values at the training points, used to fit the cloud model."""
+CLOUD_MODEL_KEY = f"{_CLOUD_MODEL_FOLDER}/cloud_model.joblib"
+"""str: Where the fitted cloud model is kept in `BUCKET`. It is fitted once
+per version by scripts/cloud_model/fit_model.py and never replaced."""
+CLOUD_MODEL_URL = f"{HTTPS_PREFIX}/{CLOUD_MODEL_KEY}"
+"""str: The https address of the fitted cloud model."""
+CLOUD_MODEL_TRAINING_DATA_KEY = f"{_CLOUD_MODEL_FOLDER}/training_data.csv"
+"""str: Where the mosaic values at the training points, used to fit the
+cloud model, are kept in `BUCKET`."""
 
 VECTOR_VERSION = VERSION
 """str: The version of the coastlines and the published continental layers."""

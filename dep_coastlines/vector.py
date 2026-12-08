@@ -11,6 +11,7 @@ from functools import partial
 from pathlib import Path
 from typing import cast
 
+import fsspec
 import geohash
 import geopandas as gpd
 from coastlines.vector import (
@@ -32,7 +33,7 @@ from xarray import DataArray, Dataset
 
 from dep_coastlines.cloud_model.predictor import ModelPredictor
 from dep_coastlines.config import (
-    CLOUD_MODEL_FILE,
+    CLOUD_MODEL_URL,
     HTTPS_PREFIX,
     MINIMUM_VALID_OBSERVATION_FRACTION,
     OUTPUT_CRS,
@@ -50,26 +51,19 @@ class Cleaner(Processor):
     def __init__(
         self,
         water_index: str = "twndwi",
-        model_file: Path | str | None = CLOUD_MODEL_FILE,
+        model_file: Path | str | None = CLOUD_MODEL_URL,
     ):
         """Initialize a :class:`Processor` to clean mosaics and derive coastlines.
 
         Args:
             water_index: The name of the water index variable to use.
-            model_file: An optional file containing a :class:`BaseEstimator`
-                object, used to perform cloud masking on the annual mosaics.
+            model_file: An optional local path or URL of a fitted cloud model,
+                used to perform cloud masking on the annual mosaics.
         """
         super().__init__()
         self.water_index_name = water_index
-        if model_file is not None and not Path(model_file).exists():
-            raise FileNotFoundError(
-                f"No cloud model at {model_file}. Each mosaic version needs its "
-                "own model: run scripts/cloud_model/prep_training_data.py and "
-                "then scripts/cloud_model/fit_model.py once the mosaics are "
-                "made, or pass model_file=None to skip cloud masking."
-            )
         self.model = (
-            ModelPredictor(load(model_file)) if model_file is not None else None
+            ModelPredictor(_load_model(model_file)) if model_file is not None else None
         )
 
     # The dep_tools base method is unannotated, so pyright infers it returns None
@@ -139,6 +133,23 @@ class Cleaner(Processor):
             coastlines,
             roc_points,
         )
+
+
+def _load_model(model_file: Path | str):
+    """Load a fitted cloud model from a local path or URL.
+
+    Raises:
+        FileNotFoundError: If there is no model at `model_file`.
+    """
+    try:
+        with fsspec.open(str(model_file), "rb") as file:
+            return load(file)
+    except FileNotFoundError as error:
+        raise FileNotFoundError(
+            f"No cloud model at {model_file}. Each mosaic version needs its "
+            "own model, fitted by scripts/cloud_model/fit_model.py once the "
+            "mosaics are made. The coastlines workflow runs it first."
+        ) from error
 
 
 def extract_coastlines(water_index: DataArray, mosaics: Dataset) -> gpd.GeoDataFrame:

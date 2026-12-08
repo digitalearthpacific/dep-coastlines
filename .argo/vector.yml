@@ -38,11 +38,11 @@ spec:
               memory: "{{=(sprig.int(retries) * 32) + 64}}Gi"
     dag:
       tasks:
-        # Stop before starting any tiles if the cloud model is missing
-        - name: check-model
-          template: check-model
+        # Fit the cloud model for this mosaic version, if not already done
+        - name: fit-model
+          template: fit-model
         - name: generate-ids
-          depends: check-model.Succeeded
+          depends: fit-model.Succeeded
           template: generate
           arguments:
             parameters:
@@ -58,19 +58,17 @@ spec:
             - name: row
               value: "{{item.row}}"
           withParam: "{{ tasks.generate-ids.outputs.result }}"
-  - name: check-model
+  - name: fit-model
     container:
       image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
       imagePullPolicy: IfNotPresent
       resources:
         requests:
-          memory: 2Gi
-          cpu: 1
+          memory: 16Gi
+          cpu: 4
       command: [ python ]
-      # Cleaner raises an error naming the steps to make a missing model
       args:
-        - -c
-        - "from dep_coastlines.vector import Cleaner; Cleaner()"
+        - scripts/cloud_model/fit_model.py
   - name: generate
     inputs:
       parameters:
