@@ -70,7 +70,7 @@ def tides_for_items(
         resampling="cubic",
         fail_on_error=False,
         bands=["red"],
-        clip_to_area=True,
+        clip_to_areas=True,
         dtype="float32",
         anchor=AnchorEnum.CENTER,
     ).load(items, area)
