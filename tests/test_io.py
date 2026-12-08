@@ -1,9 +1,9 @@
 import json
+from datetime import datetime
 from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
-import pandas as pd
 import pytest
 import rasterio
 import rioxarray as rx
@@ -301,7 +301,7 @@ def test_combine_source_items_drops_repeats(tmp_path, landsat_items):
 
 def test_landsat_source_items(tmp_path, landsat_items):
     def mosaic_item(name: str, href: str | None) -> Item:
-        item = Item(name, None, None, pd.Timestamp("2021-01-01"), {})
+        item = Item(name, None, None, datetime(2021, 1, 1), {})
         if href is not None:
             item.add_asset(SOURCE_ITEMS_ASSET, Asset(href))
         return item
