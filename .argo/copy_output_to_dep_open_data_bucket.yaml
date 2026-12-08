@@ -17,7 +17,7 @@ spec:
     karpenter.sh/capacity-type: "spot"
   arguments:
     parameters:
-    # Required: the continental version to publish (VECTOR_VERSION in config.py)
+    # Required: the continental version to publish (VERSION in config.py)
     - name: version
   templates:
   - name: workflow-entrypoint

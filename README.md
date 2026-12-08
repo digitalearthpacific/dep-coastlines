@@ -71,7 +71,7 @@ You will also need:
   To rebuild that copy from the original FES2022b files, see
   [Tide model data](#tide-model-data).
 - **The analysis grid** on S3. It already exists for the current
-  `GRID_VERSION` (see [Generating the grid and land raster](#generating-the-grid-and-land-raster)).
+  minor version (see [Generating the grid and land raster](#generating-the-grid-and-land-raster)).
 
 Argo runs the Docker image `ghcr.io/digitalearthpacific/dep-coastlines`.
 GitHub Actions builds it for each push to `main` and for each tag, tagged
@@ -84,26 +84,29 @@ after any change to `config.py`**.
 Versions and years are set only in `dep_coastlines/config.py`. The scripts
 and Argo workflows read them from there.
 
-| Setting | What it controls | Change it when |
-|---------|------------------|----------------|
-| `GRID_VERSION` | Analysis grid and land raster | The land areas change (needs a grid rebuild) |
-| `MOSAIC_VERSION` | Mosaic outputs and the cloud model used with them | The mosaic method changes |
-| `MOSAIC_DATETIME` | Full period of mosaics, e.g. `1999/2025` | A new year is added |
-| `VECTOR_VERSION` | Coastline outputs and the published version | Each release |
-| `VECTOR_START_YEAR`, `VECTOR_END_YEAR` | Years of coastlines; the end year is also the rates-of-change baseline | A new year is added |
+There is one version, `VERSION` (e.g. `0.9.0`). The grid, mosaics and cloud
+model use only its minor version (`0.9`), so they are shared by every patch
+release. The coastlines and published layers use the full version.
 
-`CLOUD_MODEL_VERSION` follows `MOSAIC_VERSION`, so a new mosaic version needs
-a new cloud model (step 4 below).
+| Change | Bump | What runs again |
+|--------|------|-----------------|
+| A coastline or continental fix, or a new year | Patch, e.g. `0.9.0` → `0.9.1` | Coastlines and continental (and recent mosaics for a new year) |
+| The mosaic method, land areas or tide model | Minor, e.g. `0.9.1` → `0.10.0` | Everything, from the grid on |
+
+The years are set by `MOSAIC_DATETIME` (the full period of mosaics, e.g.
+`1999/2025`) and `VECTOR_START_YEAR` / `VECTOR_END_YEAR` (the years of
+coastlines; the end year is also the rates-of-change baseline).
 
 ## Running everything from scratch
 
-Use this for a new mosaic version. Argo commands assume you are in the repo
-root. Each workflow needs `-p image-tag=<tag>`, the tag of an image built
+Use this for a new minor version. For a patch release that only changes the
+coastlines, bump the patch and start at step 5. Argo commands assume you are
+in the repo root. Each workflow needs `-p image-tag=<tag>`, the tag of an image built
 from the code you want to run.
 
-1. **Set the versions and years** in `dep_coastlines/config.py`, then tag
+1. **Set `VERSION` and the years** in `dep_coastlines/config.py`, then tag
    and push so a new image is built.
-2. **Build the grid**, only if `GRID_VERSION` changed:
+2. **Build the grid and land raster** for the new minor version:
    `python -m dep_coastlines.grid`.
 3. **Make the mosaics** for every tile and year:
 
@@ -113,7 +116,7 @@ from the code you want to run.
 
    Rerunning skips tiles that already finished. Check progress with
    [`print_tasks.py`](#checking-progress).
-4. **Fit the cloud model** for the new mosaic version. This reads the mosaics,
+4. **Fit the cloud model** for the new mosaics. This reads the mosaics,
    so it runs after step 3. It needs the training points in
    `data/cloud_model_training_points.gpkg`:
 
@@ -122,7 +125,7 @@ from the code you want to run.
    python scripts/cloud_model/fit_model.py
    ```
 
-   Commit the new `dep_coastlines/cloud_model/cloud_model_<version>.joblib`,
+   Commit the new `dep_coastlines/cloud_model/cloud_model_<minor version>.joblib`,
    then tag and push for a new image. The coastlines workflow checks for
    the model first, and stops with an error naming these steps if it is
    missing.
@@ -133,7 +136,7 @@ from the code you want to run.
    ```
 
 6. **Merge into continental layers** and upload them to
-   `dep-public-staging/dep_ls_coastlines/processed/<VECTOR_VERSION>/`:
+   `dep-public-staging/dep_ls_coastlines/processed/<VERSION>/`:
 
    ```bash
    argo submit .argo/continental.yml
@@ -142,7 +145,7 @@ from the code you want to run.
 7. **Publish** the map tiles to the public data bucket:
 
    ```bash
-   argo submit .argo/copy_output_to_dep_open_data_bucket.yaml -p version=<VECTOR_VERSION>
+   argo submit .argo/copy_output_to_dep_open_data_bucket.yaml -p version=<VERSION>
    ```
 
 ## Adding a new calendar year
@@ -174,7 +177,8 @@ is accepted to avoid reprocessing everything.
    If it lists tiles, rerun `.argo/raster.yml` with the current config
    first.
 2. **Update `dep_coastlines/config.py`**: set `MOSAIC_DATETIME` to
-   `1999/2026` and `VECTOR_END_YEAR` to `2026`, and bump `VECTOR_VERSION`.
+   `1999/2026` and `VECTOR_END_YEAR` to `2026`, and bump the patch of
+   `VERSION`.
    Tag and push for a new image.
 3. **Rewrite the recent mosaics**. Years outside `MOSAIC_DATETIME` stop with
    an error, which catches an image built before step 2:
@@ -246,8 +250,8 @@ python scripts/clip_tide_data.py \
 
 The study area is defined by two files that are built once and stored on S3
 under `dep_ls_coastlines/raw/grid/<version>/` in the project bucket, where
-`<version>` is `GRID_VERSION` in `dep_coastlines/config.py` with dots replaced
-by dashes (e.g. `0-9`):
+`<version>` is the minor version of `VERSION` in `dep_coastlines/config.py`
+with dots replaced by dashes (e.g. `0-9`):
 
 - `buffered_coastline_grid.gpkg`: the study area split into tiles
 - `coastlines_aoi.tif`: the land raster used during cleaning
@@ -255,7 +259,7 @@ by dashes (e.g. `0-9`):
 These are not built automatically, but probably already exist for the current
 version. A built version is never replaced, because existing outputs were made
 with it. To build a new one (for example, after adding to `_osm_land_additions`
-in `dep_coastlines/grid.py`), bump `GRID_VERSION` and run:
+in `dep_coastlines/grid.py`), bump the minor of `VERSION` and run:
 
 ```bash
 python -m dep_coastlines.grid

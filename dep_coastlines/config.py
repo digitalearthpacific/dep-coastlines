@@ -16,12 +16,20 @@ REGION = "us-west-2"
 HTTPS_PREFIX = f"https://{BUCKET}.s3.{REGION}.amazonaws.com"
 """str: The https domain for output data."""
 
-GRID_VERSION = "0.9"
-"""str: The version of the analysis grid and area of interest raster. It
-follows the minor version of the product. A built version is never changed,
-so changing the area of interest means a new version."""
+VERSION = "0.9.0"
+"""str: The product version, as "<major>.<minor>.<patch>". Bump the patch
+for a new coastlines release on the same mosaics (a coastline fix or a new
+year). Bump the minor to remake everything (grid, mosaics, cloud model and
+coastlines), e.g. for a new mosaic method or new land areas."""
 
-MOSAIC_VERSION = "0.9.0"
+_MINOR_VERSION = ".".join(VERSION.split(".")[:2])
+
+GRID_VERSION = _MINOR_VERSION
+"""str: The version of the analysis grid and area of interest raster. A built
+version is never changed."""
+
+MOSAIC_VERSION = _MINOR_VERSION
+"""str: The version of the mosaics, shared by every patch release."""
 MOSAIC_DATASET_ID = "coastlines/interim/mosaic"
 MOSAIC_DATETIME = "1999/2025"
 """str: The full period of mosaics, as "<first year>/<last year>". Processed
@@ -45,7 +53,8 @@ CLOUD_MODEL_TRAINING_DATA_FILE = Path(
 )
 """Path: Mosaic values at the training points, used to fit the cloud model."""
 
-VECTOR_VERSION = "0.9.0"
+VECTOR_VERSION = VERSION
+"""str: The version of the coastlines and the published continental layers."""
 VECTOR_DATASET_ID = "coastlines/interim/coastlines"
 VECTOR_START_YEAR = 1999
 """int: The first year of coastlines, also the base year for rates of change."""
