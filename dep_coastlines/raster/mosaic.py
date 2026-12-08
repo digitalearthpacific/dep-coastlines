@@ -104,7 +104,9 @@ class MosaicProcessor(LandsatProcessor):
             dict((variable, f"{variable}_mad") for variable in output_mad)
         )
         output = output.merge(output_mad)
-        output["count"] = xr.nir08.count("time").fillna(0).astype("int16")
+        output["count"] = (
+            xr.nir08.count("time", keep_attrs=False).fillna(0).astype("int16")
+        )
         output["twndwi_stdev"] = xr.twndwi.std("time", keep_attrs=True).astype(
             "float32"
         )
