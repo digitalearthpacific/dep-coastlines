@@ -13,9 +13,14 @@ from odc.geo.geom import Geometry
 from odc.geo.xr import xr_zeros
 from retry import retry
 from rioxarray.merge import merge_arrays
+from s3fs import S3FileSystem
 from xarray import DataArray, concat
 
-from dep_coastlines.common import coastlineItemPath, continental_gpkg
+from dep_coastlines.common import (
+    coastlineItemPath,
+    continental_gpkg,
+    continental_s3_folder,
+)
 from dep_coastlines.config import (
     HTTPS_PREFIX,
     VECTOR_DATASET_ID,
@@ -26,8 +31,10 @@ from dep_coastlines.grid import buffered_grid
 from dep_coastlines.io import WATER_INDEX_ASSET
 from dep_coastlines.tide_utils import tides_lowres
 
+# Shorelines digitised from imagery, kept with the code
+VALIDATION_LINES_DIR = Path(__file__).parent / "lines"
 # Lines digitised from Sentinel-2 mosaics, used for rates of change validation
-S2_VALIDATION_LINES_FILE = Path("data/validation/s2_validation_lines_2.gpkg")
+S2_VALIDATION_LINES_FILE = VALIDATION_LINES_DIR / "s2_validation_lines_2.gpkg"
 
 # Validation results are kept per coastlines version
 VALIDATION_OUTPUT_DIR = Path("data/validation") / VECTOR_VERSION
@@ -45,15 +52,14 @@ def load_coastlines(
     year: int | None = None,
     buffer: float | None = 100,
 ):
-    """Load coastlines from the local continental GeoPackage of
-    VECTOR_VERSION, within the bounds of `geom` buffered by `buffer`.
+    """Load coastlines from the continental GeoPackage of VECTOR_VERSION,
+    within the bounds of `geom` buffered by `buffer`.
 
-    This expects the continental merge to have been run with the default
-    continental version, which is the vector version.
+    The GeoPackage is downloaded from S3 if it is not already local.
     """
     buffered_geom = geom.buffer(buffer) if buffer is not None else geom
     coastlines = gpd.read_file(
-        continental_gpkg(VECTOR_VERSION),
+        downloaded_continental_gpkg(VECTOR_VERSION),
         layer=layer,
         bbox=(
             buffered_geom.total_bounds.tolist()
@@ -66,6 +72,29 @@ def load_coastlines(
     if year:
         coastlines = coastlines.loc[coastlines.year == year]
     return coastlines
+
+
+def downloaded_continental_gpkg(version: str) -> Path:
+    """The local continental GeoPackage of `version`, downloaded from S3 the
+    first time it is needed.
+
+    Args:
+        version: The continental version, e.g. "0.9.0".
+
+    Returns:
+        The path of the local GeoPackage.
+    """
+    local_path = continental_gpkg(version)
+    if not local_path.exists():
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Download to a temporary name, so an interrupted download (the file
+        # is a few GB) isn't mistaken for a finished one
+        partial_path = local_path.with_suffix(".gpkg.partial")
+        S3FileSystem(anon=True).get(
+            f"{continental_s3_folder(version)}/{local_path.name}", str(partial_path)
+        )
+        partial_path.rename(local_path)
+    return local_path
 
 
 @retry(tries=3)

@@ -1,27 +1,43 @@
-"""Train the cloud model."""
-
-from pathlib import Path
+"""Fit the cloud model for the current mosaic version and upload it to S3."""
 
 import pandas as pd
 from joblib import dump
+from prep_training_data import load_training_data
+from s3fs import S3FileSystem
 from sklearn.ensemble import RandomForestClassifier
 
 from dep_coastlines.cloud_model import SavedModel
-from dep_coastlines.config import CLOUD_MODEL_FILE, CLOUD_MODEL_TRAINING_DATA_FILE
+from dep_coastlines.config import (
+    BUCKET,
+    CLOUD_MODEL_KEY,
+    CLOUD_MODEL_TRAINING_DATA_KEY,
+)
 
 
 def main() -> None:
-    """Train the cloud model and save it to the package."""
-    output = train(CLOUD_MODEL_TRAINING_DATA_FILE)
-    dump(output, CLOUD_MODEL_FILE)
+    """Fit the cloud model and upload it with its training data, unless the
+    model for this version is already on S3."""
+    s3 = S3FileSystem()
+    model_path = f"{BUCKET}/{CLOUD_MODEL_KEY}"
+    if s3.exists(model_path):
+        print(f"Using the existing cloud model at s3://{model_path}")
+        return
+
+    training_data = load_training_data()
+    with s3.open(f"{BUCKET}/{CLOUD_MODEL_TRAINING_DATA_KEY}", "w") as file:
+        training_data.to_csv(file, index=False)
+    # Uploaded last, so the model only exists once fitting has finished
+    with s3.open(model_path, "wb") as file:
+        dump(train(training_data), file)
+    print(f"Uploaded the cloud model to s3://{model_path}")
 
 
-def train(training_data_file: Path | str) -> SavedModel:
+def train(training_data: pd.DataFrame) -> SavedModel:
     """Train a model separating cloud and noise from clear pixels.
 
     Args:
-        training_data_file: A CSV of mosaic values at training points, as
-            written by `prep_training_data.py`.
+        training_data: Mosaic values at the training points, as returned by
+            :func:`prep_training_data.load_training_data`.
 
     Returns:
         The fitted model, with the data and settings used to train it.
@@ -44,7 +60,7 @@ def train(training_data_file: Path | str) -> SavedModel:
     )
 
     removes = ["shift"]
-    training_data = pd.read_csv(training_data_file).query("code not in @removes")
+    training_data = training_data.query("code not in @removes")
 
     training_data = training_data.join(codes.set_index("code"), on="code")
     training_columns = [

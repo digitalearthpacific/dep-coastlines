@@ -15,6 +15,10 @@ spec:
       karpenter.sh/do-not-disrupt: "true"
   nodeSelector:
     karpenter.sh/capacity-type: "spot"
+  arguments:
+    parameters:
+    # Required: the continental version to publish (VERSION in config.py)
+    - name: version
   templates:
   - name: workflow-entrypoint
     container:
@@ -23,7 +27,7 @@ spec:
       args:
         - |
           curl -fSL \
-            https://dep-public-staging.s3.amazonaws.com/dep_ls_coastlines/processed/0-7-0-55/dep_ls_coastlines_0-7-0-55.pmtiles \
-            -o /tmp/dep_ls_coastlines_0-7-0-55.pmtiles &&
-          aws s3 cp /tmp/dep_ls_coastlines_0-7-0-55.pmtiles \
+            https://dep-public-staging.s3.amazonaws.com/dep_ls_coastlines/processed/{{ workflow.parameters.version }}/dep_ls_coastlines_{{ workflow.parameters.version }}.pmtiles \
+            -o /tmp/dep_ls_coastlines_{{ workflow.parameters.version }}.pmtiles &&
+          aws s3 cp /tmp/dep_ls_coastlines_{{ workflow.parameters.version }}.pmtiles \
             s3://dep-public-data/dep_ls_coastlines/

@@ -44,9 +44,9 @@ from dep_coastlines.common import (
     coastlineItemPath,
     continental_gpkg,
     continental_output_dir,
+    continental_s3_folder,
 )
 from dep_coastlines.config import (
-    BUCKET,
     HTTPS_PREFIX,
     VECTOR_DATASET_ID,
     VECTOR_DATETIME,
@@ -495,7 +495,7 @@ def build_tiles(output_gpkg: Path, output_file: Path) -> None:
 
 def upload_dir(local_dir, version):
     s3 = S3FileSystem()
-    s3_path = f"{BUCKET}/dep_ls_coastlines/processed/{version}/"
+    s3_path = f"{continental_s3_folder(version)}/"
     s3.put(local_dir, s3_path, recursive=True)
 
 

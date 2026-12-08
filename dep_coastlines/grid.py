@@ -2,7 +2,7 @@
 
 The grid and the area of interest raster are stored on S3 under
 `config.GRID_VERSION`. Loading the grid reads it from there. To build both
-after changing the area of interest, bump `config.GRID_VERSION` and run
+after changing the area of interest, bump the minor of `config.VERSION` and run
 `python -m dep_coastlines.grid`.
 """
 
@@ -94,7 +94,7 @@ def build() -> None:
         raise FileExistsError(
             f"Grid version {config.GRID_VERSION} already exists at "
             f"s3://{buffered_grid_bucket_path}. "
-            "Bump config.GRID_VERSION to build a new one."
+            "Bump the minor of config.VERSION to build a new one."
         )
 
     # Build both locally first, so a failure leaves nothing half-built on S3

@@ -38,7 +38,9 @@ dependencies = [
 packages = ["dep_coastlines"]
 
 [tool.hatch.version]
-path = "dep_coastlines/__init__.py"
+# The package version is the product version set in config.py
+path = "dep_coastlines/config.py"
+pattern = '^VERSION = "(?P<version>[^"]+)"'
 
 [tool.isort]
 profile = "black"
@@ -57,6 +59,8 @@ pythonpath = ["scripts", "scripts/cloud_model"]
 extraPaths = ["scripts", "scripts/cloud_model"]
 
 [tool.uv]
+# Reinstall the package when its version in config.py changes
+cache-keys = [{ file = "pyproject.toml" }, { file = "dep_coastlines/config.py" }]
 # Only resolve for platforms the pipeline runs on
 environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
 # Earlier rio-stac versions fail to summarise all-empty raster bands, as found
@@ -67,6 +71,9 @@ constraint-dependencies = ["rio-stac>=0.12"]
 override-dependencies = [
     "botocore>=1.43.115,<1.43.118",
     "boto3>=1.43.115,<1.43.118",
+    # dea-coastlines lists pygeos but never imports it, and pygeos (replaced
+    # by shapely 2) has no Python 3.12 wheels and fails to build. Never install it.
+    "pygeos; sys_platform == 'never'",
 ]
 
 [tool.uv.sources]

@@ -1,13 +1,14 @@
 """Calculate annual mosaics for the given areas and times and save to s3."""
 
 from collections.abc import Iterable
+from typing import Annotated, cast
 
 import boto3
 import geopandas as gpd
 from dask.distributed import Client
 from dep_tools.exceptions import EmptyCollectionError, NoOutputError
 from dep_tools.namers import S3ItemPath
-from dep_tools.parsers import datetime_parser
+from dep_tools.parsers import bool_parser, datetime_parser
 from dep_tools.processors import XrPostProcessor
 from dep_tools.searchers import LandsatPystacSearcher, Searcher
 from dep_tools.stac_utils import use_alternate_s3_href
@@ -19,13 +20,13 @@ from pystac import Item
 from pystac_client import Client as PystacClient
 from rasterio.errors import RasterioIOError, WarpOperationError
 from retry import retry
-from typer import run
+from typer import Option, run
 
 from dep_coastlines.common import (
     coastlineItemPath,
     coastlineLogger,
 )
-from dep_coastlines.config import MOSAIC_DATASET_ID, MOSAIC_DATETIME
+from dep_coastlines.config import MOSAIC_DATASET_ID, MOSAIC_DATETIME, MOSAIC_VERSION
 from dep_coastlines.grid import buffered_grid
 from dep_coastlines.io import ProjOdcLoader
 from dep_coastlines.raster.mosaic import MosaicProcessor
@@ -37,11 +38,13 @@ from dep_coastlines.time_utils import (
 
 def process_id(
     task_id: tuple[int, int],
-    version: str,
+    version: str = MOSAIC_VERSION,
     datetime: str = MOSAIC_DATETIME,
     dataset_id: str = MOSAIC_DATASET_ID,
     load_before_write: bool = True,
     fail_on_read_error: bool = True,
+    years: str | None = None,
+    overwrite: bool = False,
 ) -> None:
     """Calculate annual and three-year tide-corrected mosaics.
 
@@ -57,6 +60,11 @@ def process_id(
             before writing? Passed to :class:`dep_tools.loaders.OdcLoader`.
         fail_on_read_error: Should the process fail on a read error? Passed
             as the `"fail_on_error"` argument to :func:`odc.stac.load`.
+        years: The years to write mosaics for, as "<year>" or
+            "<year 1>_<year 2>". Each year gets an annual and a three-year
+            mosaic centred on it. Tides are still modelled over all of
+            `datetime`. Defaults to every year in `datetime`.
+        overwrite: Whether to replace mosaics which already exist.
     """
     loader = ProjOdcLoader(
         chunks=dict(band=1, time=1, x=8192, y=8192),
@@ -78,12 +86,13 @@ def process_id(
     )
 
     writer = AwsDsCogWriter(
-        itempath=namer, overwrite=False, load_before_write=load_before_write
+        itempath=namer, overwrite=overwrite, load_before_write=load_before_write
     )
 
     try:
         paths = _process_all_years(
             all_time=datetime,
+            years=years,
             area=area,
             itempath=namer,
             post_processor=post_processor,
@@ -100,14 +109,19 @@ def process_id(
 
 
 def _process_all_years(
-    area: gpd.GeoDataFrame, all_time: str, itempath: S3ItemPath, **kwargs
+    area: gpd.GeoDataFrame,
+    all_time: str,
+    itempath: S3ItemPath,
+    years: str | None = None,
+    **kwargs,
 ) -> list[str]:
-    """Process all years of data & write the output to S3.
+    """Process the requested years of data & write the output to S3.
 
     Args:
         area: The target area.
         all_time: As for :func:`process_id`.
         itempath: The ItemPath for the output.
+        years: As for :func:`process_id`.
         **kwargs: Passed to :class:`dep_tools.task.AwsStacTask`.
 
     Returns:
@@ -134,8 +148,7 @@ def _process_all_years(
     )
 
     paths = []
-    years = composite_from_years(datetime_parser(all_time.replace("/", "_")), [1, 3])
-    for year in years:
+    for year in mosaic_periods(all_time, years):
         configure_s3_access(cloud_defaults=True, requester_pays=True)
         itempath.time = year.replace("/", "_")
         try:
@@ -177,6 +190,36 @@ def _run_single_task(task: AwsStacTask) -> list[str]:
     result = task.run()
     # Writers may return a single path or a list of paths.
     return [result] if isinstance(result, str) else list(result)
+
+
+def mosaic_periods(all_time: str, years: str | None = None) -> list[str]:
+    """List the annual and three-year periods to make mosaics for.
+
+    Args:
+        all_time: As for :func:`process_id`.
+        years: As for :func:`process_id`.
+
+    Returns:
+        Each year, followed by each three-year range centred on a year,
+        e.g. ["2025", "2026", "2024/2026", "2025/2027"]. When `years` is
+        given, the three-year range centred on the year before it is added
+        too, since that also holds the first year's scenes.
+
+    Raises:
+        ValueError: If any of `years` is outside `all_time`.
+    """
+    all_years = datetime_parser(all_time.replace("/", "_"))
+    if not years:
+        return composite_from_years(all_years, [1, 3])
+
+    selected = datetime_parser(years.replace("/", "_"))
+    outside = sorted(set(selected) - set(all_years))
+    if outside:
+        raise ValueError(f"Years {outside} are outside the period {all_time}.")
+
+    year_before = str(int(selected[0]) - 1)
+    three_year_centres = ([year_before] if year_before in all_years else []) + selected
+    return selected + composite_from_years(three_year_centres, 3)
 
 
 class ItemFilterer(Searcher):
@@ -224,15 +267,20 @@ class ItemFilterer(Searcher):
 
 
 def main(
-    row: str,
-    column: str,
-    version: str,
+    column: Annotated[str, Option()],
+    row: Annotated[str, Option()],
+    version: str = MOSAIC_VERSION,
     datetime: str = MOSAIC_DATETIME,
     dataset_id: str = MOSAIC_DATASET_ID,
-    load_before_write: bool = True,
-    fail_on_read_error: bool = True,
+    load_before_write: Annotated[str, Option(parser=bool_parser)] = "True",
+    fail_on_read_error: Annotated[str, Option(parser=bool_parser)] = "True",
+    years: str | None = None,
+    overwrite: Annotated[str, Option(parser=bool_parser)] = "False",
 ):
     """Process a single tile of data.
+
+    Boolean options take "True" or "False" (as Argo passes them); they are
+    false only for the exact string "False".
 
     Args:
         row: The row of the DE Pacific tile.
@@ -242,6 +290,8 @@ def main(
         dataset_id: As for :func:`process_id`.
         load_before_write: As for :func:`process_id`.
         fail_on_read_error: As for :func:`process_id`.
+        years: As for :func:`process_id`.
+        overwrite: As for :func:`process_id`.
     """
     configure_s3_access(cloud_defaults=True, requester_pays=True)
     boto3.setup_default_session()
@@ -251,8 +301,11 @@ def main(
             version,
             datetime=datetime,
             dataset_id=dataset_id,
-            load_before_write=load_before_write,
-            fail_on_read_error=fail_on_read_error,
+            # bool_parser has already turned these into booleans
+            load_before_write=cast(bool, load_before_write),
+            fail_on_read_error=cast(bool, fail_on_read_error),
+            years=years,
+            overwrite=cast(bool, overwrite),
         )
 
 

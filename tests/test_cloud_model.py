@@ -6,8 +6,6 @@ import pytest
 from fit_model import train
 from prep_training_data import _cast_all, _split_multiyears
 
-import dep_coastlines.config as config
-
 # A sample of real 0.8.1 training data: up to 20 points per class, plus a few
 # with missing values
 TRAINING_DATA = Path(__file__).parent / "fixtures" / "cloud_model_training_data.csv"
@@ -15,7 +13,7 @@ TRAINING_DATA = Path(__file__).parent / "fixtures" / "cloud_model_training_data.
 
 @pytest.fixture(scope="module")
 def saved_model():
-    return train(TRAINING_DATA)
+    return train(pd.read_csv(TRAINING_DATA))
 
 
 def _predictors(saved_model) -> pd.DataFrame:
@@ -35,16 +33,11 @@ def test_train_predicts_cloud(saved_model):
 
 def test_train_is_repeatable(saved_model):
     predictors = _predictors(saved_model).to_numpy()
-    again = train(TRAINING_DATA)
+    again = train(pd.read_csv(TRAINING_DATA))
     np.testing.assert_array_equal(
         saved_model.model.predict_proba(predictors),
         again.model.predict_proba(predictors),
     )
-
-
-def test_cloud_model_file_does_not_depend_on_working_directory():
-    assert config.CLOUD_MODEL_FILE.is_absolute()
-    assert config.CLOUD_MODEL_FILE.parent.is_dir()
 
 
 def test_split_multiyears():

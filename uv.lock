@@ -21,6 +21,7 @@ constraints = [{ name = "rio-stac", specifier = ">=0.12" }]
 overrides = [
     { name = "boto3", specifier = ">=1.43.115,<1.43.118" },
     { name = "botocore", specifier = ">=1.43.115,<1.43.118" },
+    { name = "pygeos", marker = "sys_platform == 'never'" },
 ]
 
 [[package]]
@@ -843,7 +844,6 @@ dependencies = [
     { name = "odc-geo" },
     { name = "odc-ui" },
     { name = "pandas" },
-    { name = "pygeos" },
     { name = "pyproj" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -3232,23 +3232,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/53/89/2b2de6c81fa131f423246a9109d7b2a375e83968ad0800d6e57d0574629b/pydantic_core-2.33.2-pp311-pypy311_pp73-musllinux_1_1_aarch64.whl", hash = "sha256:f889f7a40498cc077332c7ab6b4608d296d852182211787d4f3ee377aaae66e8", size = 2069475, upload-time = "2025-04-23T18:33:24.528Z" },
     { url = "https://files.pythonhosted.org/packages/b8/e9/1f7efbe20d0b2b10f6718944b5d8ece9152390904f29a78e68d4e7961159/pydantic_core-2.33.2-pp311-pypy311_pp73-musllinux_1_1_armv7l.whl", hash = "sha256:de4b83bb311557e439b9e186f733f6c645b9417c84e2eb8203f3f820a4b988bf", size = 2239013, upload-time = "2025-04-23T18:33:26.621Z" },
     { url = "https://files.pythonhosted.org/packages/3c/b2/5309c905a93811524a49b4e031e9851a6b00ff0fb668794472ea7746b448/pydantic_core-2.33.2-pp311-pypy311_pp73-musllinux_1_1_x86_64.whl", hash = "sha256:82f68293f055f51b51ea42fafc74b6aad03e70e191799430b90c13d643059ebb", size = 2238715, upload-time = "2025-04-23T18:33:28.656Z" },
-]
-
-[[package]]
-name = "pygeos"
-version = "0.14"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ca/1f/07cda42b8a478ddfeb8b0bb328a10b2759ae75f8a60026238c0e33c9ef80/pygeos-0.14.tar.gz", hash = "sha256:30fbc17f64844200b85133b885fcfb65541b8779531f6ef4f8fe467d3fba7623", size = 141330, upload-time = "2022-12-12T08:50:13.497Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/0b/b6/2a5d66f1742b5ae7ab29c442cd629ce75d5e66310ad3641a8f11076f9dcc/pygeos-0.14-cp311-cp311-macosx_10_9_universal2.whl", hash = "sha256:de8261998e7a767cfa4ecf4eea3cc5648cc8afcf57d0286ceaf2e63db3c85adf", size = 2230633, upload-time = "2022-12-12T08:49:27.503Z" },
-    { url = "https://files.pythonhosted.org/packages/c7/1d/dff60d4a7b427b27d7e77ff974b7456e996a9ed3cbda5f8b10d9e7f4f2b6/pygeos-0.14-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:251a663ac32312641111d00976878758637ebab40354f97f544abbd4cea3e677", size = 1243225, upload-time = "2022-12-12T08:49:29.643Z" },
-    { url = "https://files.pythonhosted.org/packages/74/eb/fc13b19ca115428e7eabf27b8d925931d3a9984d231405b76f31c8adaf5e/pygeos-0.14-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:f6dc30f459f9474fb1eb161291ff7b6258d73c27f8020a0d5683d9d98ffec3d0", size = 1074012, upload-time = "2022-12-12T08:49:31.952Z" },
-    { url = "https://files.pythonhosted.org/packages/e7/c8/d094bb33177d9ade063dc20720fc747c08c978ebd5e497520fcfed3e656b/pygeos-0.14-cp311-cp311-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:67fb8f47978fff46f6f209d3aae094c3530ad70cce6b7baafc01f077549770c2", size = 2367853, upload-time = "2022-12-12T08:49:33.766Z" },
-    { url = "https://files.pythonhosted.org/packages/4a/e5/8fc6f9586674c06080327a4fe0774d871416b6bd60974c468559ec650570/pygeos-0.14-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:987facbd0283ab1990ff490681898a93690e8181f8c92e37c5e23d630750ef4c", size = 2195934, upload-time = "2022-12-12T08:49:35.936Z" },
 ]
 
 [[package]]

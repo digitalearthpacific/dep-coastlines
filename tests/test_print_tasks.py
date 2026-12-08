@@ -3,7 +3,15 @@ import json
 import print_tasks
 import pytest
 from typer import Typer
-from typer.testing import CliRunner
+from typer.testing import CliRunner, Result
+
+from dep_coastlines.config import (
+    MOSAIC_DATASET_ID,
+    MOSAIC_DATETIME,
+    MOSAIC_VERSION,
+    VECTOR_DATASET_ID,
+    VECTOR_VERSION,
+)
 
 
 def test_task_params_groups_by_period():
@@ -47,11 +55,19 @@ def get_ids_calls(monkeypatch) -> list[tuple[str, dict]]:
 
 
 def _invoke(*args: str) -> list[dict]:
-    app = Typer()
-    app.command()(print_tasks.print_ids)
-    result = CliRunner().invoke(app, ["--dataset-id", "ds", "--version", "v1", *args])
+    return _run("--dataset-id", "ds", "--version", "v1", *args)
+
+
+def _run(*args: str) -> list[dict]:
+    result = _cli_result(*args)
     assert result.exit_code == 0, result.output
     return json.loads(result.output)
+
+
+def _cli_result(*args: str) -> Result:
+    app = Typer()
+    app.command()(print_tasks.print_ids)
+    return CliRunner().invoke(app, list(args))
 
 
 def test_print_ids_expands_year_range(get_ids_calls):
@@ -93,3 +109,22 @@ def test_print_ids_writes_json(get_ids_calls):
     assert _invoke("--datetime", "2000") == [
         {"column": 1, "row": 2, "datetime": "2000"}
     ]
+
+
+def test_print_ids_takes_mosaic_version_and_period_from_config(get_ids_calls):
+    _run("--dataset-id", MOSAIC_DATASET_ID)
+    period, kwargs = get_ids_calls[0]
+    assert period == MOSAIC_DATETIME
+    assert kwargs["version"] == MOSAIC_VERSION
+
+
+def test_print_ids_keeps_given_values_over_config(get_ids_calls):
+    _run("--dataset-id", VECTOR_DATASET_ID, "--datetime", "2000")
+    period, kwargs = get_ids_calls[0]
+    assert period == "2000"
+    assert kwargs["version"] == VECTOR_VERSION
+
+
+def test_print_ids_needs_values_for_unknown_dataset(get_ids_calls):
+    result = _cli_result("--dataset-id", "ds")
+    assert isinstance(result.exception, ValueError)
