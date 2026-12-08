@@ -56,9 +56,8 @@ from dep_coastlines.config import (
     VECTOR_VERSION,
 )
 from dep_coastlines.io.source_items import combine_source_items
+from dep_coastlines.styles import STYLES_FILE, shoreline_styles
 from dep_coastlines.vector import calculate_roc_stats
-
-STYLES_FILE = "dep_coastlines/styles.csv"
 
 
 def wms_fields(gdf):
@@ -455,7 +454,10 @@ def continental_cli(
     #########################
 
     if include_styles:
-        styles = gpd.read_file(STYLES_FILE)
+        styles = shoreline_styles(
+            gpd.read_file(STYLES_FILE),
+            range(VECTOR_START_YEAR, VECTOR_END_YEAR + 1),
+        )
         # Need to add fake geometry to write to a geopackage. This appears
         # to be due to a recent change in geopandas.
         styles_gpdf = gpd.GeoDataFrame(
