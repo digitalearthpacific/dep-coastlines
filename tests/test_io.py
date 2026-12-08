@@ -7,6 +7,7 @@ import pytest
 import rasterio
 import rioxarray as rx
 import xarray as xr
+from dep_tools.aws import write_to_s3
 from dep_tools.namers import S3ItemPath
 from shapely.geometry import LineString
 
@@ -145,16 +146,25 @@ def local_itempath(tmp_path) -> S3ItemPath:
     )
 
 
-def _stac_item(itempath, tile, water_index, has_rates_of_change):
-    raster_path = Path(itempath.path(tile, WATER_INDEX_ASSET, absolute=True))
-    raster_path.parent.mkdir(parents=True)
-    water_index.rio.to_raster(raster_path, driver="COG")
-    return coastlines_stac_item(itempath, tile, water_index, has_rates_of_change)
+def _stac_item(itempath, tile, water_index, has_rates_of_change, folder):
+    """Write `water_index` as :class:`CoastlineWriter` does, but to `folder`,
+    and make the STAC Item from what was found while writing it."""
+    raster_metadata = write_to_s3(
+        water_index,
+        itempath.path(tile, WATER_INDEX_ASSET),
+        bucket="unused",
+        use_odc_writer=False,
+        # Has the one method write_to_s3 uses, so stands in for a boto3 client
+        client=LocalS3Client(folder),  # pyright: ignore[reportArgumentType]
+    )
+    return coastlines_stac_item(itempath, tile, raster_metadata, has_rates_of_change)
 
 
-def test_coastlines_stac_item(local_itempath, tile_area, water_index):
+def test_coastlines_stac_item(tmp_path, local_itempath, tile_area, water_index):
     tile = tile_area.index[0]
-    item = _stac_item(local_itempath, tile, water_index, has_rates_of_change=True)
+    item = _stac_item(
+        local_itempath, tile, water_index, True, folder=tmp_path / "uploaded"
+    )
 
     assert item.id == local_itempath.basename(tile)
     assert item.properties["start_datetime"] == "1999-01-01T00:00:00Z"
@@ -172,14 +182,28 @@ def test_coastlines_stac_item(local_itempath, tile_area, water_index):
     assert item.assets["coastlines"].media_type == "application/geopackage+sqlite3"
 
 
+def test_coastlines_stac_item_does_not_read_the_raster(
+    tmp_path, local_itempath, tile_area, water_index
+):
+    # The raster is saved away from its URL, so it can't be read back
+    tile = tile_area.index[0]
+    item = _stac_item(
+        local_itempath, tile, water_index, False, folder=tmp_path / "uploaded"
+    )
+    raster = item.assets[WATER_INDEX_ASSET]
+    assert not Path(raster.href).exists()
+    assert raster.extra_fields["file:size"] > 0
+    assert item.properties["proj:epsg"] == 32660
+
+
 def test_coastlines_stac_item_with_an_empty_year(
-    local_itempath, tile_area, water_index
+    tmp_path, local_itempath, tile_area, water_index
 ):
     # Some released tiles have years with no valid data
     with_empty_year = water_index.copy()
     with_empty_year["1999"] = with_empty_year["1999"] * np.nan
     item = _stac_item(
-        local_itempath, tile_area.index[0], with_empty_year, has_rates_of_change=False
+        local_itempath, tile_area.index[0], with_empty_year, False, folder=tmp_path
     )
     bands = item.assets[WATER_INDEX_ASSET].extra_fields["raster:bands"]
     assert bands[0]["statistics"]["valid_percent"] == 0
@@ -187,10 +211,10 @@ def test_coastlines_stac_item_with_an_empty_year(
 
 
 def test_coastlines_stac_item_without_rates_of_change(
-    local_itempath, tile_area, water_index
+    tmp_path, local_itempath, tile_area, water_index
 ):
     item = _stac_item(
-        local_itempath, tile_area.index[0], water_index, has_rates_of_change=False
+        local_itempath, tile_area.index[0], water_index, False, folder=tmp_path
     )
     assert set(item.assets) == {WATER_INDEX_ASSET, "coastlines"}
 
@@ -241,6 +265,7 @@ def test_coastline_writer(
         assert raster.tags(ns="IMAGE_STRUCTURE")["LAYOUT"] == "COG"
         assert raster.dtypes[0] == "float32"
         assert list(raster.descriptions) == list(water_index.data_vars)
+        assert raster.tags()["dep_version"] == local_itempath.version
     assert len(gpd.read_file(tmp_path / paths[1])) == len(coastlines)
     assert len(gpd.read_file(tmp_path / paths[2])) == len(rates_of_change)
     item = json.loads((tmp_path / paths[3]).read_text())

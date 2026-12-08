@@ -48,16 +48,16 @@ class CoastlineWriter(Writer):
             The paths of the written files.
         """
         water_index, contours, rates_of_change = data
-        # Half the size of float64, and ample precision for an index
-        water_index = water_index.astype("float32")
+        # float32 is half the size of float64, and ample precision for an
+        # index. The version is saved in the raster's tags, as for the mosaics.
+        water_index = water_index.astype("float32").assign_attrs(
+            dep_version=self._itempath.version
+        )
+        raster_path = self._path(item_id, ".tif", WATER_INDEX_ASSET)
+        # The odc writer would drop the band names (the years)
+        raster_metadata = self._write(water_index, raster_path, use_odc_writer=False)
         paths = [
-            self._write(
-                water_index,
-                item_id,
-                ".tif",
-                asset_name=WATER_INDEX_ASSET,
-                use_odc_writer=False,
-            ),
+            raster_path,
             self._write_vector(
                 contours,
                 item_id,
@@ -79,9 +79,11 @@ class CoastlineWriter(Writer):
                 )
             )
         item = coastlines_stac_item(
-            self._itempath, item_id, water_index, rates_of_change is not None
+            self._itempath, item_id, raster_metadata, rates_of_change is not None
         )
-        paths.append(self._write(item, item_id, ".stac-item.json"))
+        stac_path = self._path(item_id, ".stac-item.json")
+        self._write(item, stac_path)
+        paths.append(stac_path)
         return paths
 
     def _write_vector(
@@ -93,36 +95,38 @@ class CoastlineWriter(Writer):
         geometry: str | list[str],
         schema_overrides: dict[str, str] | None = None,
     ) -> str:
-        schema = _schema(data, geometry, schema_overrides or {})
-        return self._write(
+        path = self._path(item_id, ext)
+        self._write(
             data,
-            item_id,
-            ext,
+            path,
             driver="GPKG",
             engine="fiona",
             layer=f"{layer_prefix}_{item_id}",
-            schema=schema,
-        )
-
-    def _write(
-        self,
-        data: Dataset | GeoDataFrame | Item,
-        item_id: str,
-        ext: str,
-        asset_name: str | None = None,
-        **kwargs,
-    ) -> str:
-        path = self._itempath.path(item_id, asset_name, ext=ext)
-        write_to_s3(
-            data, path=path, bucket=self._itempath.bucket, **self._kwargs, **kwargs
+            schema=_schema(data, geometry, schema_overrides or {}),
         )
         return path
+
+    def _path(self, item_id: str, ext: str, asset_name: str | None = None) -> str:
+        return self._itempath.path(item_id, asset_name, ext=ext)
+
+    def _write(
+        self, data: Dataset | GeoDataFrame | Item, path: str, **kwargs
+    ) -> dict | None:
+        """Write `data` to `path` in the bucket.
+
+        Returns:
+            For rasters, the file and band information found while writing,
+            as returned by :func:`write_to_s3`. Otherwise None.
+        """
+        return write_to_s3(
+            data, path=path, bucket=self._itempath.bucket, **self._kwargs, **kwargs
+        )
 
 
 def coastlines_stac_item(
     itempath: S3ItemPath,
     item_id,
-    water_index: Dataset,
+    raster_metadata: dict | None,
     has_rates_of_change: bool,
 ) -> Item:
     """A STAC Item for the outputs of one tile, as written by
@@ -132,19 +136,31 @@ def coastlines_stac_item(
         itempath: Names the output files. Its time is the period of the
             coastlines, e.g. "1999_2025".
         item_id: The id of the tile.
-        water_index: The water index, with a variable for each year. Its
-            raster must already be written.
+        raster_metadata: The file and band information of the water index
+            raster, as returned by :func:`write_to_s3` when it was written. If
+            None, the raster is read from its URL instead.
         has_rates_of_change: Whether a rates of change file was written.
 
     Returns:
         The STAC Item, with assets for the water index raster and the
         coastline and rates of change GeoPackages.
     """
-    # get_stac_item adds an asset for each variable, so the years are
-    # combined into one variable for the single multi-band raster.
-    data = water_index.to_array("year").to_dataset(name=WATER_INDEX_ASSET)
+    # get_stac_item only uses the data for its asset names and dates, so one
+    # empty variable stands for the multi-band raster
+    data = Dataset({WATER_INDEX_ASSET: ((), 0)})
     data = set_stac_properties(data, data, period=itempath.time.replace("_", "/"))
-    item = get_stac_item(itempath, item_id, data, with_raster=True)
+    metadata = dict(raster_metadata or {})
+    raster_bytes = metadata.pop("_bytes", None)
+    bands = metadata.pop("raster:bands", None)
+    item = get_stac_item(
+        itempath,
+        item_id,
+        data,
+        with_raster=True,
+        raster_info={WATER_INDEX_ASSET: bands} if bands else None,
+        file_info={WATER_INDEX_ASSET: metadata} if metadata else None,
+        sample_cog_bytes=raster_bytes,
+    )
 
     vector_assets: dict[str, tuple[str, str]] = dict(
         coastlines=("Annual coastlines", COASTLINES_EXT)
