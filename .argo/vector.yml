@@ -16,6 +16,10 @@ spec:
       karpenter.sh/do-not-disrupt: "true"
   nodeSelector:
     karpenter.sh/capacity-type: "spot"
+  dnsConfig:
+    options:
+      - name: ndots
+        value: "2"
   # Versions and years come from dep_coastlines/config.py in the image.
   arguments:
     parameters:

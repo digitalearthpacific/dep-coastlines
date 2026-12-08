@@ -16,10 +16,10 @@ spec:
       karpenter.sh/do-not-disrupt: "true"
   nodeSelector:
     karpenter.sh/capacity-type: "spot"
-  hostAliases:
-    - ip: "18.239.199.126"
-      hostnames:
-        - "landsatlook.usgs.gov"
+  dnsConfig:
+    options:
+      - name: ndots
+        value: "2"
   # Versions and years come from dep_coastlines/config.py in the image.
   arguments:
     parameters:
