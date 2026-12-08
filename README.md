@@ -54,7 +54,7 @@ also be run for a single tile on your own machine (see
 ## Setup
 
 ```bash
-uv sync --no-install-package pygeos
+uv sync
 ```
 
 You will also need:

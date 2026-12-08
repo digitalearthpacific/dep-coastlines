@@ -67,6 +67,9 @@ constraint-dependencies = ["rio-stac>=0.12"]
 override-dependencies = [
     "botocore>=1.43.115,<1.43.118",
     "boto3>=1.43.115,<1.43.118",
+    # dea-coastlines lists pygeos but never imports it, and pygeos (replaced
+    # by shapely 2) has no Python 3.12 wheels and fails to build. Never install it.
+    "pygeos; sys_platform == 'never'",
 ]
 
 [tool.uv.sources]
