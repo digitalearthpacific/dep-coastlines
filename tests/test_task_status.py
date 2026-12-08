@@ -11,7 +11,6 @@ from dep_coastlines.task_status import (
     COMPLETED,
     FAILED,
     StatusHandler,
-    delete_statuses,
     read_statuses,
     remove_done_tasks,
     status_path,
@@ -53,7 +52,7 @@ def test_complete_is_a_completed_action_with_results(store, itempath, logger):
     assert action["@context"] == "https://schema.org"
     assert action["@type"] == "CreateAction"
     assert action["name"] == "coastlines/interim/mosaic"
-    assert action["identifier"] == "63_19"
+    assert action["identifier"] == "063_019"
     assert action["actionStatus"] == COMPLETED
     assert action["result"] == ["a.tif", "b.tif"]
     assert action["startTime"] <= action["endTime"]
@@ -75,8 +74,14 @@ def test_error_is_a_failed_action(store, itempath, logger):
     assert action["error"] == {
         "@type": "Thing",
         "name": "error",
-        "description": "bad read",
+        "description": "ValueError: bad read",
     }
+
+
+def test_error_without_a_message_is_described_by_its_type(store, itempath, logger):
+    logger.error([TILE, "load error", TimeoutError()])
+    action = _read(store, status_path(itempath, TILE))
+    assert action["error"]["description"] == "TimeoutError"
 
 
 def test_progress_messages_are_not_statuses(store, itempath, logger):
@@ -103,12 +108,6 @@ def test_read_statuses_skips_tasks_without_one(store, itempath, logger):
     logger.info([TILE, "complete", []])
     statuses = read_statuses(store, itempath, [TILE, (64, 19)])
     assert statuses.index.to_list() == [TILE]
-
-
-def test_delete_statuses_ignores_missing_files(store, itempath, logger):
-    logger.info([TILE, "complete", []])
-    delete_statuses(store, itempath, [TILE, (64, 19)])
-    assert read_statuses(store, itempath, [TILE]).empty
 
 
 @pytest.fixture

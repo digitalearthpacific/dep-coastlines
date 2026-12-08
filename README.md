@@ -55,10 +55,8 @@ python dep_coastlines/task_utils.py \
   --version 0.8.1 \
   --datetime 1984/2024 \
   --limit None \
-  --retry-errors True \
-  --overwrite-logs False \
-  --filter-using-log True \
-  --filter-existing-stac-items False
+  --skip-completed True \
+  --retry-errors True
 ```
 
 ### `dep_coastlines/raster.py` — Raster Processing (Stage 1)

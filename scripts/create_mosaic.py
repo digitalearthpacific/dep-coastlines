@@ -93,7 +93,7 @@ def process_id(
             logger=logger,
         )
     except Exception as e:
-        logger.error([task_id, "error", f'"{e}"'])
+        logger.error([task_id, "error", e])
         raise
 
     logger.info([task_id, "complete", paths])

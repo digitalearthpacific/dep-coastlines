@@ -9,11 +9,12 @@ for example::
       "@context": "https://schema.org",
       "@type": "CreateAction",
       "name": "coastlines/interim/mosaic",
-      "identifier": "63_19",
+      "identifier": "063_019",
       "startTime": "2026-12-08T01:00:00+00:00",
       "endTime": "2026-12-08T01:42:00+00:00",
       "actionStatus": "https://schema.org/FailedActionStatus",
-      "error": {"@type": "Thing", "name": "load error", "description": "..."}
+      "error": {"@type": "Thing", "name": "load error",
+                "description": "TimeoutError: ..."}
     }
 
 Tasks with nothing to process (see :data:`NO_OUTPUT_STATUSES`) are recorded
@@ -74,7 +75,8 @@ class StatusHandler(Handler):
                 "@context": "https://schema.org",
                 "@type": "CreateAction",
                 "name": record.name,
-                "identifier": _format_id(task_id),
+                # Formatted as in the file name, e.g. "063_019"
+                "identifier": self._itempath._format_item_id(task_id, join_str="_"),
                 "startTime": self._start_time,
                 "endTime": _now(),
             },
@@ -117,15 +119,6 @@ def read_statuses(
     return pd.DataFrame({"actionStatus": [status for _, status in found]}, index=index)
 
 
-def delete_statuses(store: ObjectStore, itempath: S3ItemPath, task_ids: list) -> None:
-    """Delete the status files of `task_ids`. Missing files are ignored."""
-    for task_id in task_ids:
-        try:
-            obstore.delete(store, status_path(itempath, task_id))
-        except FileNotFoundError:
-            pass
-
-
 def remove_done_tasks(
     tasks: pd.DataFrame, statuses: pd.DataFrame, retry_errors: bool = True
 ) -> pd.DataFrame:
@@ -153,7 +146,9 @@ def _outcome(status: str, details: list) -> dict:
     if status in NO_OUTPUT_STATUSES:
         return dict(actionStatus=COMPLETED, result=[], description=status)
     # Some dep-tools messages include an empty list of paths before the error
-    message = "; ".join(str(detail) for detail in details if detail not in ([], None))
+    message = "; ".join(
+        _describe(detail) for detail in details if detail not in ([], None)
+    )
     return dict(
         actionStatus=FAILED,
         error={"@type": "Thing", "name": status, "description": message},
@@ -178,10 +173,11 @@ async def _read_all(
     return await asyncio.gather(*map(read, paths))
 
 
-def _format_id(task_id) -> str:
-    # e.g. (63, 19) becomes "63_19"
-    parts = task_id if isinstance(task_id, (list, tuple)) else [task_id]
-    return "_".join(map(str, parts))
+def _describe(detail) -> str:
+    # Include the type of errors, since some have no message, e.g. TimeoutError()
+    if isinstance(detail, BaseException):
+        return f"{type(detail).__name__}: {detail}".removesuffix(": ")
+    return str(detail)
 
 
 def _now() -> str:
