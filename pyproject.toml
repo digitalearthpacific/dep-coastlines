@@ -26,7 +26,8 @@ dependencies = [
     "odc-geo>=0.4.10",
     "pyarrow>=21.0.0",
     "pyogrio>=0.11.1",
-    "rasterio>=1.4",
+    # 1.4.0 to 1.4.3 fail to write COGs to in-memory files
+    "rasterio>=1.4.4",
     "s3fs>=2026.9",
     "scikit-learn>=1.7.1",
     "typer>=0.17.4",
@@ -58,6 +59,9 @@ extraPaths = ["scripts", "scripts/cloud_model"]
 [tool.uv]
 # Only resolve for platforms the pipeline runs on
 environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
+# Earlier rio-stac versions fail to summarise all-empty raster bands, as found
+# for some years of some tiles. rio-stac comes from dep-tools.
+constraint-dependencies = ["rio-stac>=0.12"]
 # TEMPORARY: dep-tools requires botocore 1.44, which s3fs (via aiobotocore)
 # does not support yet
 override-dependencies = [

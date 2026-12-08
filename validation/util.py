@@ -23,6 +23,7 @@ from dep_coastlines.config import (
     VECTOR_VERSION,
 )
 from dep_coastlines.grid import buffered_grid
+from dep_coastlines.io import WATER_INDEX_ASSET
 from dep_coastlines.tide_utils import tides_lowres
 
 # Lines digitised from Sentinel-2 mosaics, used for rates of change validation
@@ -90,7 +91,7 @@ def load_coastlines_raster_for_geometry(geometry, year, grid=None) -> DataArray:
     if len(indices) > 1:
         arrays = [
             load_file(
-                f"{HTTPS_PREFIX}/{itemPath.path(item_id)}",  # pyright: ignore[reportArgumentType]
+                f"{HTTPS_PREFIX}/{itemPath.path(item_id, WATER_INDEX_ASSET)}",  # pyright: ignore[reportArgumentType]
                 year,
             )
             for item_id in indices
@@ -98,7 +99,7 @@ def load_coastlines_raster_for_geometry(geometry, year, grid=None) -> DataArray:
         return merge_arrays(arrays)
 
     return load_file(
-        f"{HTTPS_PREFIX}/{itemPath.path(indices[0])}",  # pyright: ignore[reportArgumentType]
+        f"{HTTPS_PREFIX}/{itemPath.path(indices[0], WATER_INDEX_ASSET)}",  # pyright: ignore[reportArgumentType]
         year,
     )
 
