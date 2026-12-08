@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from pathlib import Path
 
 import geopandas as gpd
@@ -6,9 +7,12 @@ import numpy as np
 import pytest
 import rasterio
 import rioxarray as rx
+import rustac
 import xarray as xr
 from dep_tools.aws import write_to_s3
-from dep_tools.namers import S3ItemPath
+from dep_tools.namers import GenericItemPath, S3ItemPath
+from pystac import Asset, Item
+from pystac_client import Client
 from shapely.geometry import LineString
 
 from dep_coastlines.common import coastlineItemPath
@@ -22,6 +26,11 @@ from dep_coastlines.io import (
     coastlines_stac_item,
 )
 from dep_coastlines.io.MosaicLoader import _set_year_to_middle_year
+from dep_coastlines.io.source_items import (
+    SOURCE_ITEMS_ASSET,
+    combine_source_items,
+    landsat_source_items,
+)
 from dep_coastlines.io.writers import _schema
 
 
@@ -78,6 +87,18 @@ def test_multiyear_loader_single_composite_returns_dataset(
         2021, 2021, years_per_composite=1, version=existing_mosaic_version
     ).load(tile_area)
     assert isinstance(output, xr.Dataset)
+
+
+def test_multiyear_loader_lists_no_landsat_items_for_old_mosaics(
+    tile_area, existing_mosaic_version
+):
+    # Mosaics made before 0.9 have no lists of Landsat scenes
+    loader = MultiyearMosaicLoader(
+        2021, 2021, years_per_composite=1, version=existing_mosaic_version
+    )
+    with pytest.warns(UserWarning, match="no list of Landsat scenes"):
+        loader.load(tile_area)
+    assert loader.landsat_items == []
 
 
 def test_multiyear_loader_does_not_change_input():
@@ -146,7 +167,9 @@ def local_itempath(tmp_path) -> S3ItemPath:
     )
 
 
-def _stac_item(itempath, tile, water_index, has_rates_of_change, folder):
+def _stac_item(
+    itempath, tile, water_index, has_rates_of_change, folder, source_items=None
+):
     """Write `water_index` as :class:`CoastlineWriter` does, but to `folder`,
     and make the STAC Item from what was found while writing it."""
     raster_metadata = write_to_s3(
@@ -157,7 +180,9 @@ def _stac_item(itempath, tile, water_index, has_rates_of_change, folder):
         # Has the one method write_to_s3 uses, so stands in for a boto3 client
         client=LocalS3Client(folder),  # pyright: ignore[reportArgumentType]
     )
-    return coastlines_stac_item(itempath, tile, raster_metadata, has_rates_of_change)
+    return coastlines_stac_item(
+        itempath, tile, raster_metadata, has_rates_of_change, source_items
+    )
 
 
 def test_coastlines_stac_item(tmp_path, local_itempath, tile_area, water_index):
@@ -217,6 +242,82 @@ def test_coastlines_stac_item_without_rates_of_change(
         local_itempath, tile_area.index[0], water_index, False, folder=tmp_path
     )
     assert set(item.assets) == {WATER_INDEX_ASSET, "coastlines"}
+
+
+def test_coastlines_stac_item_with_source_items(
+    tmp_path, tile_area, water_index, landsat_items
+):
+    # Not an S3ItemPath, so dep-tools writes the list to the local folder
+    itempath = GenericItemPath(
+        sensor="ls",
+        dataset_id=VECTOR_DATASET_ID,
+        version="0.9.0",
+        time="1999_2025",
+        full_path_prefix=str(tmp_path),
+    )
+    item = _stac_item(
+        itempath,
+        tile_area.index[0],
+        water_index,
+        True,
+        folder=tmp_path / "uploaded",
+        source_items=landsat_items,
+    )
+    href = item.assets[SOURCE_ITEMS_ASSET].href
+    assert href == itempath.path(
+        tile_area.index[0], SOURCE_ITEMS_ASSET, ext=".parquet", absolute=True
+    )
+    written = rustac.read_sync(href)["features"]
+    assert [i["id"] for i in written] == [i["id"] for i in landsat_items]
+
+
+@pytest.fixture(scope="module")
+def landsat_items(tile_area) -> list[dict]:
+    """A few Landsat scenes over the test tile, as STAC Item dicts."""
+    search = Client.open("https://landsatlook.usgs.gov/stac-server").search(
+        collections=["landsat-c2l2-sr"],
+        intersects=tile_area.geometry.iloc[0],
+        datetime="2021-01/2021-03",
+        max_items=4,
+    )
+    items = [item.to_dict() for item in search.items()]
+    assert len(items) == 4
+    return items
+
+
+def _write_source_items(items: list[dict], path: Path) -> str:
+    rustac.write_sync(str(path), items)
+    return str(path)
+
+
+def test_combine_source_items_drops_repeats(tmp_path, landsat_items):
+    hrefs = [
+        _write_source_items(landsat_items[:3], tmp_path / "a.parquet"),
+        _write_source_items(landsat_items[1:], tmp_path / "b.parquet"),
+    ]
+    combined = combine_source_items(hrefs)
+    assert [i["id"] for i in combined] == [i["id"] for i in landsat_items]
+
+
+def test_landsat_source_items(tmp_path, landsat_items):
+    def mosaic_item(name: str, href: str | None) -> Item:
+        item = Item(name, None, None, datetime(2021, 1, 1), {})
+        if href is not None:
+            item.add_asset(SOURCE_ITEMS_ASSET, Asset(href))
+        return item
+
+    mosaics = [
+        mosaic_item(
+            "2021", _write_source_items(landsat_items[:2], tmp_path / "a.parquet")
+        ),
+        mosaic_item(
+            "2020_2022", _write_source_items(landsat_items, tmp_path / "b.parquet")
+        ),
+        mosaic_item("old", None),
+    ]
+    with pytest.warns(UserWarning, match="old"):
+        items = landsat_source_items(mosaics)
+    assert [i["id"] for i in items] == [i["id"] for i in landsat_items]
 
 
 class LocalS3Client:
