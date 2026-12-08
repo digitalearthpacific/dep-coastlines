@@ -35,22 +35,6 @@ MOSAIC_DATETIME = "1999/2025"
 """str: The full period of mosaics, as "<first year>/<last year>". Processed
 in one run since tide filtering uses the full time series."""
 
-CLOUD_MODEL_VERSION = MOSAIC_VERSION
-"""str: The version of the cloud model. It matches the mosaic version, since
-the model is trained on and applied to those mosaics."""
-
-_CLOUD_MODEL_FOLDER = (
-    f"dep_ls_coastlines/interim/cloud_model/{CLOUD_MODEL_VERSION.replace('.', '-')}"
-)
-CLOUD_MODEL_KEY = f"{_CLOUD_MODEL_FOLDER}/cloud_model.joblib"
-"""str: Where the fitted cloud model is kept in `BUCKET`. It is fitted once
-per version by scripts/cloud_model/fit_model.py and never replaced."""
-CLOUD_MODEL_URL = f"{HTTPS_PREFIX}/{CLOUD_MODEL_KEY}"
-"""str: The https address of the fitted cloud model."""
-CLOUD_MODEL_TRAINING_DATA_KEY = f"{_CLOUD_MODEL_FOLDER}/training_data.csv"
-"""str: Where the mosaic values at the training points, used to fit the
-cloud model, are kept in `BUCKET`."""
-
 VECTOR_VERSION = VERSION
 """str: The version of the coastlines and the published continental layers."""
 VECTOR_DATASET_ID = "coastlines/interim/coastlines"
@@ -59,6 +43,22 @@ VECTOR_START_YEAR = 1999
 VECTOR_END_YEAR = 2025
 """int: The last year of coastlines."""
 VECTOR_DATETIME = f"{VECTOR_START_YEAR}/{VECTOR_END_YEAR}"
+
+CLOUD_MODEL_VERSION = VERSION
+"""str: The version of the cloud model. It is fitted for each release, so new
+training points are used by the next release. The fit has a fixed seed, so
+the same points and mosaics give the same model."""
+_CLOUD_MODEL_FOLDER = (
+    f"dep_ls_coastlines/interim/cloud_model/{CLOUD_MODEL_VERSION.replace('.', '-')}"
+)
+CLOUD_MODEL_KEY = f"{_CLOUD_MODEL_FOLDER}/cloud_model.joblib"
+"""str: Where the fitted cloud model is kept in `BUCKET`. It is fitted once
+per release by scripts/cloud_model/fit_model.py and never replaced."""
+CLOUD_MODEL_URL = f"{HTTPS_PREFIX}/{CLOUD_MODEL_KEY}"
+"""str: The https address of the fitted cloud model."""
+CLOUD_MODEL_TRAINING_DATA_KEY = f"{_CLOUD_MODEL_FOLDER}/training_data.csv"
+"""str: Where the mosaic values at the training points, used to fit the
+cloud model, are kept in `BUCKET`."""
 
 DATASET_DEFAULTS = {
     MOSAIC_DATASET_ID: (MOSAIC_VERSION, MOSAIC_DATETIME),

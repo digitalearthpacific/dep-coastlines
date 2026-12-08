@@ -98,13 +98,13 @@ image holds the code, `dep_coastlines/config.py` and the tide model data, so
 
 Versions and years are set by `VERSION` in `dep_coastlines/config.py`.
 There is one version, but it is used differently in different processing steps.
-The grid, mosaics and cloud
-model use only its minor version (`0.9`), so they are shared by every patch
-release. The coastlines and published layers use the full version.
+The grid and mosaics use only its minor version (`0.9`), so they are shared
+by every patch release. The cloud model, coastlines and published layers use
+the full version.
 
 | Change | Bump | What runs again |
 |--------|------|-----------------|
-| A coastline or continental fix, or a new year | Patch, e.g. `0.9.0` → `0.9.1` | Coastlines and continental (and recent mosaics for a new year) |
+| A coastline or continental fix, new cloud model training points, or a new year | Patch, e.g. `0.9.0` → `0.9.1` | Cloud model, coastlines and continental (and recent mosaics for a new year) |
 | The mosaic method, land areas or tide model | Minor, e.g. `0.9.1` → `0.10.0` | Everything, from the grid on |
 
 The years are set by `MOSAIC_DATETIME` (the full period of mosaics, e.g.
@@ -129,19 +129,19 @@ from the code you want to run.
    ```
 
    Rerunning skips tiles that already finished.
-4. **Make the coastlines** for every tile:
+4. **Make the coastlines** for each tile:
 
    ```bash
    argo submit .argo/vector.yml
    ```
 
-   The workflow first fits the cloud model for the new mosaics, if there
-   isn't one yet. The model removes cloud left in the annual mosaics. It is
+   The workflow first fits the cloud model for this release, if there
+   isn't one yet. The model removes clouds left in the annual mosaics. It is
    fitted from the training points in
-   `scripts/cloud_model/cloud_model_training_points.gpkg` and saved to
-   `dep-public-staging/dep_ls_coastlines/interim/cloud_model/<minor version>/`.
-   It stops with an error if a mosaic it needs is missing, so make sure step
-   3 finished first.
+   `scripts/cloud_model/cloud_model_training_points.gpkg` (see
+   [Adding cloud model training points](#adding-cloud-model-training-points))
+   and saved to
+   `dep-public-staging/dep_ls_coastlines/interim/cloud_model/<VERSION>/`.
 
 5. **Merge into continental layers** and upload them to
    `dep-public-staging/dep_ls_coastlines/processed/<VERSION>/`:
@@ -151,9 +151,8 @@ from the code you want to run.
    ```
 
 6. **Validate** the release against hand-digitised shorelines (see
-   [Validating a release](#validating-a-release)) and compare the results
-   with the last release.
-7. **Publish** the map tiles to the public data bucket:
+   [Validating a release](#validating-a-release))
+7. **Publish** the output to the public data bucket:
 
    ```bash
    argo submit .argo/copy_output_to_dep_open_data_bucket.yaml -p version=<VERSION>
@@ -162,8 +161,7 @@ from the code you want to run.
 ## Adding a new calendar year
 
 Use this once a year to add the latest year (2026 in the example below). The
-mosaic version and cloud model stay the same. Only the mosaics that change
-are rewritten:
+mosaic version stays the same. Only the mosaics that change are rewritten:
 
 - the annual mosaics for the previous year and the new year. The previous
   year is redone because it was likely made before all of its scenes were
@@ -245,19 +243,43 @@ mosaics, and `filter_nrcs_ortho_by_tides.py` finds the parts of each
 orthoimage taken near mean tide. Run them with `PYTHONPATH=.` from the
 repository root, since they import `validation.util`.
 
-## Checking progress
+## Adding cloud model training points
 
-Each task writes a status file next to its outputs. `print_tasks.py` lists
-the tiles that still need processing, as JSON. Argo uses it to decide what to
-run. With only `--dataset-id`, it uses the version and period in `config.py`:
+The cloud model learns what cloud and other noise look like in the mosaics
+from labelled points in `scripts/cloud_model/cloud_model_training_points.gpkg`.
+Add points where cloud is left in the coastlines, or where clear areas are
+wrongly masked as cloud.
 
-```bash
-python scripts/print_tasks.py --dataset-id coastlines/interim/mosaic
-python scripts/print_tasks.py --dataset-id coastlines/interim/coastlines
-```
+1. **Open the mosaic** you are labelling in QGIS. Each band is a
+   cloud-optimised GeoTIFF that QGIS can open by its address (Layer → Add
+   Raster Layer → Protocol: HTTP(S)), for example the red band of tile
+   column 63, row 19 for 2020:
 
-Add `--retry-errors False` to leave out tiles that failed, or
-`--skip-completed False` to list every tile.
+   ```
+   https://dep-public-staging.s3.us-west-2.amazonaws.com/dep_ls_coastlines/interim/mosaic/0-9/063/019/2020/dep_ls_coastlines_mosaic_063_019_2020_red.tif
+   ```
+
+   Replace `0-9` with the minor version, the tile numbers, and both
+   `2020`s with the period (`2019_2021` for a three-year mosaic). Load
+   `red`, `green` and `blue` for a true-colour view; the other bands
+   (e.g. `twndwi`, `count`) are named the same way.
+2. **Add points** to the GeoPackage, labelling them on the mosaic of the
+   period they belong to. Each point needs:
+
+   | Field | Value |
+   |-------|-------|
+   | `code` | What the point shows. Cloud: `cloud` or `noise`. Not cloud: `land`, `bare_terrain`, `built`, `coast`, `surf`, `water`, `clean_water`, `deep_ocean` or `noisy_water`. |
+   | `time` | The mosaic period, e.g. `2020` or `2019/2021`. Several can be separated by commas, e.g. `2003, 2019/2021`. |
+   | `column`, `row` | The tile, e.g. `63` and `19`. |
+
+   Label clear areas as well as cloud, especially those that look like
+   cloud (e.g. surf and bright sand), so the model learns the difference.
+   The classes and which of them count as cloud are set in
+   `scripts/cloud_model/fit_model.py`.
+3. **Commit the GeoPackage**, bump the patch of `VERSION`, and make a
+   coastlines release (step 4 onwards of
+   [Running everything from scratch](#running-everything-from-scratch)).
+   The coastlines workflow fits a new model with the new points.
 
 ## Other tools
 

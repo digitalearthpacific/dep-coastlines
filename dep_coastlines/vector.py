@@ -146,8 +146,8 @@ def _load_model(model_file: Path | str):
             return load(file)
     except FileNotFoundError as error:
         raise FileNotFoundError(
-            f"No cloud model at {model_file}. Each mosaic version needs its "
-            "own model, fitted by scripts/cloud_model/fit_model.py once the "
+            f"No cloud model at {model_file}. Each release needs its own "
+            "model, fitted by scripts/cloud_model/fit_model.py once the "
             "mosaics are made. The coastlines workflow runs it first."
         ) from error
 

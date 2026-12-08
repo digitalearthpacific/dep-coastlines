@@ -1,4 +1,4 @@
-"""Fit the cloud model for the current mosaic version and upload it to S3."""
+"""Fit the cloud model for the current release and upload it to S3."""
 
 import pandas as pd
 from joblib import dump
@@ -16,7 +16,7 @@ from dep_coastlines.config import (
 
 def main() -> None:
     """Fit the cloud model and upload it with its training data, unless the
-    model for this version is already on S3."""
+    model for this release is already on S3."""
     s3 = S3FileSystem()
     model_path = f"{BUCKET}/{CLOUD_MODEL_KEY}"
     if s3.exists(model_path):
