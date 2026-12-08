@@ -23,10 +23,8 @@ from xarray import DataArray
 
 import dep_coastlines.config as config
 
-_grid_folder = (
-    f"{config.BUCKET}/dep_ls_coastlines/raw/grid/"
-    f"{config.GRID_VERSION.replace('.', '-')}"
-)
+# TEST ONLY: the old 0.8 grid, for memory test runs before 0.9 is built
+_grid_folder = f"{config.BUCKET}/dep_ls_coastlines/raw"
 
 buffered_grid_name = "buffered_coastline_grid.gpkg"
 buffered_grid_bucket_path = f"{_grid_folder}/{buffered_grid_name}"
