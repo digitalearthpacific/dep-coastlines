@@ -45,9 +45,9 @@ Argo Workflow definitions for running at scale are in the `.argo/` directory.
 
 ### `dep_coastlines/task_utils.py` — Generate Task IDs
 
-Prints a JSON list of grid cell IDs to process, filtering by log status and
-existing STAC items. Used by the Argo Workflows to fan out raster and vector
-processing.
+Prints a JSON list of grid cell IDs to process, skipping those recorded as
+completed in their status files. Used by the Argo Workflows to fan out raster
+and vector processing.
 
 ```bash
 python dep_coastlines/task_utils.py \
@@ -55,10 +55,8 @@ python dep_coastlines/task_utils.py \
   --version 0.8.1 \
   --datetime 1984/2024 \
   --limit None \
-  --retry-errors True \
-  --overwrite-logs False \
-  --filter-using-log True \
-  --filter-existing-stac-items False
+  --skip-completed True \
+  --retry-errors True
 ```
 
 ### `dep_coastlines/raster.py` — Raster Processing (Stage 1)

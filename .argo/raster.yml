@@ -46,12 +46,8 @@ spec:
                 value: "None"
               - name: version
                 value: "{{ workflow.parameters.version }}"
-              - name: overwrite-logs
-                value: "False"
-              - name: filter-using-log
+              - name: skip-completed
                 value: "True"
-              - name: filter-existing-stac-items
-                value: "False"
         - name: process-id
           depends: generate-ids.Succeeded
           template: process
@@ -73,9 +69,7 @@ spec:
       parameters:
       - name: version
       - name: limit
-      - name: overwrite-logs
-      - name: filter-using-log
-      - name: filter-existing-stac-items
+      - name: skip-completed
     container:
       image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
       imagePullPolicy: IfNotPresent
@@ -94,12 +88,8 @@ spec:
         - "{{ inputs.parameters.version }}"
         - --limit
         - "{{ inputs.parameters.limit }}"
-        - --overwrite-logs
-        - "{{ inputs.parameters.overwrite-logs }}"
-        - --filter-using-log
-        - "{{ inputs.parameters.filter-using-log }}"
-        - --filter-existing-stac-items
-        - "{{ inputs.parameters.filter-existing-stac-items }}"
+        - --skip-completed
+        - "{{ inputs.parameters.skip-completed }}"
 
   - name: process
     retryStrategy:

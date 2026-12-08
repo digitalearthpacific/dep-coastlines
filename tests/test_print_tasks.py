@@ -69,10 +69,8 @@ def test_print_ids_defaults(get_ids_calls):
     assert get_ids_calls[0][1] == {
         "version": "v1",
         "dataset_id": "ds",
+        "skip_completed": True,
         "retry_errors": True,
-        "delete_existing_log": False,
-        "filter_using_log": True,
-        "filter_existing_stac_items": False,
     }
 
 
@@ -82,17 +80,13 @@ def test_print_ids_booleans_are_false_only_for_exact_false(get_ids_calls):
         "2000",
         "--retry-errors",
         "False",
-        "--filter-using-log",
+        "--skip-completed",
         "false",
-        "--overwrite-logs",
-        "yes",
     )
     kwargs = get_ids_calls[0][1]
     assert kwargs["retry_errors"] is False
     # Only the exact string "False" is false
-    assert kwargs["filter_using_log"] is True
-    # --overwrite-logs is passed on as delete_existing_log
-    assert kwargs["delete_existing_log"] is True
+    assert kwargs["skip_completed"] is True
 
 
 def test_print_ids_writes_json(get_ids_calls):
