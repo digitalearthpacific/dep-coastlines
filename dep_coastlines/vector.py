@@ -61,6 +61,13 @@ class Cleaner(Processor):
         """
         super().__init__()
         self.water_index_name = water_index
+        if model_file is not None and not Path(model_file).exists():
+            raise FileNotFoundError(
+                f"No cloud model at {model_file}. Each mosaic version needs its "
+                "own model: run scripts/cloud_model/prep_training_data.py and "
+                "then scripts/cloud_model/fit_model.py once the mosaics are "
+                "made, or pass model_file=None to skip cloud masking."
+            )
         self.model = (
             ModelPredictor(load(model_file)) if model_file is not None else None
         )

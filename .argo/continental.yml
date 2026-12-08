@@ -21,8 +21,8 @@ spec:
         - "dep-public-staging.s3.us-west-2.amazonaws.com"
   arguments:
     parameters:
+    # Required: an image built from this code (see the README)
     - name: image-tag
-      value: "v0.8.4.dev3"
   templates:
   - name: workflow-entrypoint
     container:
@@ -33,7 +33,6 @@ spec:
           memory: 32Gi
           cpu: 4
       command: [ python ]
+      # The version and baseline year come from dep_coastlines/config.py
       args:
-        - src/continental.py
-        - --vector_version
-        - "0.9.0"
+        - scripts/continental.py

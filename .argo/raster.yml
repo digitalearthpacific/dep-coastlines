@@ -20,18 +20,18 @@ spec:
     - ip: "18.239.199.126"
       hostnames:
         - "landsatlook.usgs.gov"
+  # Versions and years come from dep_coastlines/config.py in the image.
   arguments:
     parameters:
-    - name: code-file
-      value: "dep_coastlines/raster.py"
-    - name: version
-      value: "0.9.0"
+    # Required: an image built from this code (see the README)
     - name: image-tag
-      value: "mosaic.0.8.1.dev3"
     - name: dataset-id
       value: "coastlines/interim/mosaic"
-    - name: datetime
-      value: "1999/2025"
+    # Years to write, e.g. "2025_2026". Empty means every year.
+    - name: years
+      value: ""
+    # Set to "True" to replace existing mosaics. Tiles already marked
+    # complete are then run again too.
     - name: overwrite
       value: "False"
   templates:
@@ -42,12 +42,9 @@ spec:
           template: generate
           arguments:
             parameters:
-              - name: limit
-                value: "None"
-              - name: version
-                value: "{{ workflow.parameters.version }}"
+              # Status files cover the full period, so overwrite runs every tile
               - name: skip-completed
-                value: "True"
+                value: "{{= workflow.parameters.overwrite == 'True' ? 'False' : 'True' }}"
         - name: process-id
           depends: generate-ids.Succeeded
           template: process
@@ -57,8 +54,6 @@ spec:
               value: "{{item.column}}"
             - name: row
               value: "{{item.row}}"
-            - name: version
-              value: "{{ workflow.parameters.version }}"
             - name: load-before-write
               value: "True"
             - name: fail-on-read-error
@@ -67,8 +62,6 @@ spec:
   - name: generate
     inputs:
       parameters:
-      - name: version
-      - name: limit
       - name: skip-completed
     container:
       image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
@@ -79,15 +72,9 @@ spec:
           cpu: 2
       command: [ python ]
       args:
-        - dep_coastlines/task_utils.py
+        - scripts/print_tasks.py
         - --dataset-id
         - "{{ workflow.parameters.dataset-id }}"
-        - --datetime
-        - "{{ workflow.parameters.datetime }}"
-        - --version
-        - "{{ inputs.parameters.version }}"
-        - --limit
-        - "{{ inputs.parameters.limit }}"
         - --skip-completed
         - "{{ inputs.parameters.skip-completed }}"
 
@@ -105,7 +92,6 @@ spec:
       parameters:
       - name: column
       - name: row
-      - name: version
       - name: load-before-write
       - name: fail-on-read-error
     container:
@@ -120,15 +106,13 @@ spec:
           cpu: 8
       command: [ python ]
       args:
-        - dep_coastlines/raster.py
+        - scripts/create_mosaic.py
         - --column
         - "{{ inputs.parameters.column }}"
         - --row
         - "{{ inputs.parameters.row }}"
-        - --version
-        - "{{ inputs.parameters.version }}"
-        - --date-range
-        - "{{ workflow.parameters.datetime }}"
+        - --years
+        - "{{ workflow.parameters.years }}"
         - --load-before-write
         - "{{ inputs.parameters.load-before-write }}"
         - --fail-on-read-error

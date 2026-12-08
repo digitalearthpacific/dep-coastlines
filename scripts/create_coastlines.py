@@ -25,7 +25,7 @@ from dep_coastlines.vector import Cleaner
 def main(
     column: Annotated[str, Option()],
     row: Annotated[str, Option()],
-    version: Annotated[str, Option()],
+    version: Annotated[str, Option()] = VECTOR_VERSION,
     start_year: Annotated[int, Option()] = VECTOR_START_YEAR,
     end_year: Annotated[int, Option()] = VECTOR_END_YEAR,
     water_index: str = "twndwi",

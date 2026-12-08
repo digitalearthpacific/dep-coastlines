@@ -235,6 +235,11 @@ def test_cleaner_returns_rates_of_change(cleaner_output):
     assert {"rate_time", "eez_territory"} <= set(roc_points.columns)
 
 
+def test_cleaner_explains_missing_model(tmp_path):
+    with pytest.raises(FileNotFoundError, match="fit_model.py"):
+        Cleaner(model_file=tmp_path / "missing.joblib")
+
+
 def test_cleaner_runs_without_model(mosaics):
     _, coastlines, _ = Cleaner(model_file=None).process(mosaics)
     assert len(coastlines) > 0

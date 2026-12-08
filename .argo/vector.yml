@@ -16,20 +16,13 @@ spec:
       karpenter.sh/do-not-disrupt: "true"
   nodeSelector:
     karpenter.sh/capacity-type: "spot"
+  # Versions and years come from dep_coastlines/config.py in the image.
   arguments:
     parameters:
-    - name: code-file
-      value: "src/create_coastlines.py"
-    - name: version
-      value: "0.9.0"
+    # Required: an image built from this code (see the README)
     - name: image-tag
-      value: "v0.8.4dev4"
     - name: dataset-id
       value: "coastlines/interim/coastlines"
-    - name: start-year
-      value: "1999"
-    - name: end-year
-      value: "2025"
 
   templates:
   - name: workflow-entrypoint
@@ -41,7 +34,11 @@ spec:
               memory: "{{=(sprig.int(retries) * 32) + 64}}Gi"
     dag:
       tasks:
+        # Stop before starting any tiles if the cloud model is missing
+        - name: check-model
+          template: check-model
         - name: generate-ids
+          depends: check-model.Succeeded
           template: generate
           arguments:
             parameters:
@@ -57,6 +54,19 @@ spec:
             - name: row
               value: "{{item.row}}"
           withParam: "{{ tasks.generate-ids.outputs.result }}"
+  - name: check-model
+    container:
+      image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          memory: 2Gi
+          cpu: 1
+      command: [ python ]
+      # Cleaner raises an error naming the steps to make a missing model
+      args:
+        - -c
+        - "from dep_coastlines.vector import Cleaner; Cleaner()"
   - name: generate
     inputs:
       parameters:
@@ -70,13 +80,9 @@ spec:
           cpu: 2
       command: [ python ]
       args:
-        - src/print_tasks.py
+        - scripts/print_tasks.py
         - --dataset-id
         - "{{ workflow.parameters.dataset-id }}"
-        - --datetime
-        - "{{ workflow.parameters.start-year }}/{{ workflow.parameters.end-year }}"
-        - --version
-        - "{{ workflow.parameters.version }}"
         - --skip-completed
         - "{{ inputs.parameters.skip-completed }}"
 
@@ -100,17 +106,11 @@ spec:
           memory: 64Gi
       command: [ python ]
       args:
-        - "{{ workflow.parameters.code-file }}"
+        - scripts/create_coastlines.py
         - --column
         - "{{ inputs.parameters.column }}"
         - --row
         - "{{ inputs.parameters.row }}"
-        - --version
-        - "{{ workflow.parameters.version }}"
-        - --start-year
-        - "{{ workflow.parameters.start-year }}"
-        - --end-year
-        - "{{ workflow.parameters.end-year }}"
       env:
         - name: DASK_ARRAY__RECHUNK__METHOD
           value: "tasks"

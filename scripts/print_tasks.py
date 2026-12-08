@@ -11,14 +11,15 @@ from dep_tools.parsers import bool_parser, datetime_parser
 from typer import Option, run
 
 from dep_coastlines.common import coastlineItemPath
+from dep_coastlines.config import DATASET_DEFAULTS
 from dep_coastlines.grid import buffered_grid
 from dep_coastlines.task_status import read_statuses, remove_done_tasks, status_store
 
 
 def print_ids(
     dataset_id: Annotated[str, Option()],
-    version: Annotated[str, Option()],
-    datetime: Annotated[str, Option(parser=datetime_parser)],
+    version: Annotated[str | None, Option()] = None,
+    datetime: Annotated[str | None, Option()] = None,
     skip_completed: Annotated[str, Option(parser=bool_parser)] = "True",
     retry_errors: Annotated[str, Option(parser=bool_parser)] = "True",
 ):
@@ -29,7 +30,8 @@ def print_ids(
 
     Args:
         dataset_id: The dataset id.
-        version: The output data version.
+        version: The output data version. Defaults to the version in
+            :mod:`dep_coastlines.config` for `dataset_id`.
         datetime: The time period(s) to process, parsed by
             :func:`dep_tools.parsers.datetime_parser`. One of:
 
@@ -38,6 +40,9 @@ def print_ids(
               inclusive range.
             - Any other string, such as ``2000/2024``: one task per tile, with
               the string passed through unchanged as a single time period.
+
+            Defaults to the full period in :mod:`dep_coastlines.config` for
+            `dataset_id`.
         skip_completed: Whether to skip tasks recorded as completed in their
             status files (see :mod:`dep_coastlines.task_status`), including
             those which had no data to process. Use "False" to run every task
@@ -48,8 +53,9 @@ def print_ids(
     Returns: Nothing. A JSON list of objects of the form
         ``{"column": int, "row": int, "datetime": str}`` is written to stdout.
     """
+    version, datetime = _config_defaults(dataset_id, version, datetime)
     params = _task_params(
-        periods=cast(list[str], datetime),
+        periods=datetime_parser(datetime),
         get_ids=partial(
             _get_ids,
             version=version,
@@ -59,6 +65,30 @@ def print_ids(
         ),
     )
     json.dump(params, sys.stdout)
+
+
+def _config_defaults(
+    dataset_id: str, version: str | None, datetime: str | None
+) -> tuple[str, str]:
+    """Fill in a missing version or time period from the config.
+
+    Args:
+        dataset_id: The dataset id.
+        version: The version given, if any.
+        datetime: The time period given, if any.
+
+    Returns: The version and time period.
+
+    Raises:
+        ValueError: If a value is missing and `dataset_id` has no defaults.
+    """
+    defaults = DATASET_DEFAULTS.get(dataset_id)
+    if defaults is None and (version is None or datetime is None):
+        raise ValueError(f"No default version or datetime for {dataset_id}; give both.")
+    default_version, default_datetime = defaults or (None, None)
+    return cast(str, version or default_version), cast(
+        str, datetime or default_datetime
+    )
 
 
 def _task_params(

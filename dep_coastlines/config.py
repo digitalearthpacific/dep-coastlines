@@ -52,6 +52,12 @@ VECTOR_START_YEAR = 1999
 VECTOR_END_YEAR = 2025
 """int: The last year of coastlines."""
 VECTOR_DATETIME = f"{VECTOR_START_YEAR}/{VECTOR_END_YEAR}"
+
+DATASET_DEFAULTS = {
+    MOSAIC_DATASET_ID: (MOSAIC_VERSION, MOSAIC_DATETIME),
+    VECTOR_DATASET_ID: (VECTOR_VERSION, VECTOR_DATETIME),
+}
+"""dict: The current version and full period of each per-tile dataset."""
 MINIMUM_VALID_OBSERVATION_FRACTION = 0.75
 """float: The share of years a rates-of-change point needs valid
 observations for to be marked "good". Matches DEA Coastlines."""

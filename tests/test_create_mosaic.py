@@ -1,7 +1,7 @@
 from datetime import datetime
 
 import pytest
-from create_mosaic import ItemFilterer, _run_single_task
+from create_mosaic import ItemFilterer, _run_single_task, mosaic_periods
 from dep_tools.exceptions import EmptyCollectionError
 from dep_tools.task import AwsStacTask
 from pystac import Item
@@ -61,3 +61,39 @@ def test_run_single_task_wraps_a_single_path():
 
 def test_run_single_task_keeps_a_list_of_paths():
     assert _run_single_task(_FakeTask(["a.tif", "b.tif"])) == ["a.tif", "b.tif"]
+
+
+def test_mosaic_periods_defaults_to_all_years():
+    assert mosaic_periods("2000/2002") == [
+        "2000",
+        "2001",
+        "2002",
+        "1999/2001",
+        "2000/2002",
+        "2001/2003",
+    ]
+
+
+def test_mosaic_periods_limits_to_selected_years():
+    assert mosaic_periods("1999/2026", "2025_2026") == [
+        "2025",
+        "2026",
+        # Centred on the year before, since it also holds 2025 scenes
+        "2023/2025",
+        "2024/2026",
+        "2025/2027",
+    ]
+
+
+def test_mosaic_periods_stays_within_the_period():
+    assert mosaic_periods("1999/2026", "1999") == ["1999", "1998/2000"]
+
+
+def test_mosaic_periods_rejects_years_outside_the_period():
+    with pytest.raises(ValueError, match="2027"):
+        mosaic_periods("1999/2026", "2026_2027")
+
+
+def test_mosaic_periods_treats_empty_years_as_all_years():
+    # Argo passes an empty string when no years are given
+    assert mosaic_periods("2000", "") == mosaic_periods("2000")

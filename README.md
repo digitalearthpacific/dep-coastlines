@@ -33,115 +33,216 @@ via [Overture Maps](https://overturemaps.org). See `_osm_land_additions` in
 `dep_coastlines/grid.py`.
 
 
-## Notes for running for recent years
+## How the processing works
 
-Configure the raster analysis to overwrite, and run for three years (like, for 2025, use 2024/2026).
+Processing runs in three stages. Each runs once per tile of the analysis grid,
+except the last:
 
-## Command Line Tools
+1. **Mosaics** (`scripts/create_mosaic.py`): finds Landsat scenes, removes
+   cloud and scenes outside a mid-tide range, and makes annual and three-year
+   median mosaics.
+2. **Coastlines** (`scripts/create_coastlines.py`): masks remaining cloud
+   with a fitted model, traces a shoreline for each year, and measures rates
+   of change along it.
+3. **Continental** (`scripts/continental.py`): merges all tiles, adds
+   hotspots, builds map tiles, and uploads the result.
 
-The coastlines process runs as a three-stage pipeline (raster → vector →
-continental), with a shared task ID generator and several supporting utilities.
-Argo Workflow definitions for running at scale are in the `.argo/` directory.
+At scale, each stage runs as an Argo Workflow in `.argo/`. Each script can
+also be run for a single tile on your own machine (see
+[Running a single tile](#running-a-single-tile)).
 
-### `dep_coastlines/task_utils.py` — Generate Task IDs
-
-Prints a JSON list of grid cell IDs to process, skipping those recorded as
-completed in their status files. Used by the Argo Workflows to fan out raster
-and vector processing.
-
-```bash
-python dep_coastlines/task_utils.py \
-  --dataset-id coastlines/interim/mosaic \
-  --version 0.8.1 \
-  --datetime 1984/2024 \
-  --limit None \
-  --skip-completed True \
-  --retry-errors True
-```
-
-### `dep_coastlines/raster.py` — Raster Processing (Stage 1)
-
-Calculates water indices (e.g., TWNDWI) from Landsat imagery for a given grid
-cell and saves the output rasters to S3.
+## Setup
 
 ```bash
-python dep_coastlines/raster.py \
-  --column 57 \
-  --row 21 \
-  --version 0.8.1 \
-  --load-before-write True \
-  --fail-on-read-error True
+uv sync --no-install-package pygeos
 ```
 
-### `dep_coastlines/vector.py` — Vector Processing (Stage 2)
+You will also need:
 
-Post-processes water index rasters into annual shoreline vectors and rates of
-change statistics, then writes the output GeoPackages to S3.
+- **AWS credentials** that can write to the `dep-public-staging` bucket and
+  read the requester-pays USGS Landsat bucket.
+- **Tide model data** in `data/raw/tidal_models`. Download the clipped copy
+  the same way the Docker image does:
+
+  ```bash
+  wget -nH -r --cut-dirs=1 -P data -i data/tide_data_urls.txt
+  ```
+
+  To rebuild that copy from the original FES2022b files, see
+  [Tide model data](#tide-model-data).
+- **The analysis grid** on S3. It already exists for the current
+  `GRID_VERSION` (see [Generating the grid and land raster](#generating-the-grid-and-land-raster)).
+
+Argo runs the Docker image `ghcr.io/digitalearthpacific/dep-coastlines`.
+GitHub Actions builds it for each push to `main` and for each tag, tagged
+with `git describe --tags`. Pass that tag as the `image-tag` parameter. The
+image holds the code and `dep_coastlines/config.py`, so **rebuild the image
+after any change to `config.py`**.
+
+## Where the settings live
+
+Versions and years are set only in `dep_coastlines/config.py`. The scripts
+and Argo workflows read them from there.
+
+| Setting | What it controls | Change it when |
+|---------|------------------|----------------|
+| `GRID_VERSION` | Analysis grid and land raster | The land areas change (needs a grid rebuild) |
+| `MOSAIC_VERSION` | Mosaic outputs and the cloud model used with them | The mosaic method changes |
+| `MOSAIC_DATETIME` | Full period of mosaics, e.g. `1999/2025` | A new year is added |
+| `VECTOR_VERSION` | Coastline outputs and the published version | Each release |
+| `VECTOR_START_YEAR`, `VECTOR_END_YEAR` | Years of coastlines; the end year is also the rates-of-change baseline | A new year is added |
+
+`CLOUD_MODEL_VERSION` follows `MOSAIC_VERSION`, so a new mosaic version needs
+a new cloud model (step 4 below).
+
+## Running everything from scratch
+
+Use this for a new mosaic version. Argo commands assume you are in the repo
+root. Each workflow needs `-p image-tag=<tag>`, the tag of an image built
+from the code you want to run.
+
+1. **Set the versions and years** in `dep_coastlines/config.py`, then tag
+   and push so a new image is built.
+2. **Build the grid**, only if `GRID_VERSION` changed:
+   `python -m dep_coastlines.grid`.
+3. **Make the mosaics** for every tile and year:
+
+   ```bash
+   argo submit .argo/raster.yml
+   ```
+
+   Rerunning skips tiles that already finished. Check progress with
+   [`print_tasks.py`](#checking-progress).
+4. **Fit the cloud model** for the new mosaic version. This reads the mosaics,
+   so it runs after step 3. It needs the training points in
+   `data/cloud_model_training_points.gpkg`:
+
+   ```bash
+   python scripts/cloud_model/prep_training_data.py
+   python scripts/cloud_model/fit_model.py
+   ```
+
+   Commit the new `dep_coastlines/cloud_model/cloud_model_<version>.joblib`,
+   then tag and push for a new image. The coastlines workflow checks for
+   the model first, and stops with an error naming these steps if it is
+   missing.
+5. **Make the coastlines** for every tile:
+
+   ```bash
+   argo submit .argo/vector.yml
+   ```
+
+6. **Merge into continental layers** and upload them to
+   `dep-public-staging/dep_ls_coastlines/processed/<VECTOR_VERSION>/`:
+
+   ```bash
+   argo submit .argo/continental.yml
+   ```
+
+7. **Publish** the map tiles to the public data bucket:
+
+   ```bash
+   argo submit .argo/copy_output_to_dep_open_data_bucket.yaml -p version=<VECTOR_VERSION>
+   ```
+
+## Adding a new calendar year
+
+Use this once a year to add the latest year (2026 in the example below). The
+mosaic version and cloud model stay the same. Only the mosaics that change
+are rewritten:
+
+- the annual mosaics for the previous year and the new year. The previous
+  year is redone because it was likely made before all of its scenes were
+  available.
+- the three-year mosaics that contain those years (2023/2025, 2024/2026 and
+  2025/2027).
+
+Tides are still modelled over the full period. Adding a year moves the tide
+range slightly, but older mosaics keep the range they were made with. This
+is accepted to avoid reprocessing everything.
+
+1. **Check the last full run finished.** The update only rewrites recent
+   years, and afterwards every tile is marked complete for the new period.
+   Tiles that failed before would then be skipped by later runs. This
+   should print `[]` (with the period before you change it):
+
+   ```bash
+   python scripts/print_tasks.py --dataset-id coastlines/interim/mosaic \
+     --datetime 1999/2025
+   ```
+
+   If it lists tiles, rerun `.argo/raster.yml` with the current config
+   first.
+2. **Update `dep_coastlines/config.py`**: set `MOSAIC_DATETIME` to
+   `1999/2026` and `VECTOR_END_YEAR` to `2026`, and bump `VECTOR_VERSION`.
+   Tag and push for a new image.
+3. **Rewrite the recent mosaics**. Years outside `MOSAIC_DATETIME` stop with
+   an error, which catches an image built before step 2:
+
+   ```bash
+   argo submit .argo/raster.yml \
+     -p years=2025_2026 -p overwrite=True
+   ```
+
+4. **Make the coastlines** for every tile. The output path includes the end
+   year, so every tile runs again:
+
+   ```bash
+   argo submit .argo/vector.yml
+   ```
+
+5. **Merge and publish**, as in steps 6 and 7 above.
+
+## Checking progress
+
+Each task writes a status file next to its outputs. `print_tasks.py` lists
+the tiles that still need processing, as JSON. Argo uses it to decide what to
+run. With only `--dataset-id`, it uses the version and period in `config.py`:
 
 ```bash
-python dep_coastlines/vector.py \
-  --column 57 \
-  --row 21 \
-  --version 0.8.1 \
-  --start-year 1984 \
-  --end-year 2024 \
-  --water-index twndwi
+python scripts/print_tasks.py --dataset-id coastlines/interim/mosaic
+python scripts/print_tasks.py --dataset-id coastlines/interim/coastlines
 ```
 
-### `dep_coastlines/continental.py` — Continental Merge (Stage 3)
+Add `--retry-errors False` to leave out tiles that failed, or
+`--skip-completed False` to list every tile.
 
-Combines individual tiled shorelines and rates of change layers into
-continental-scale datasets, generates coastal change hotspot summaries, and
-produces GeoPackage, shapefile, and PMTiles outputs.
+## Running a single tile
+
+Tiles are named by `--column` and `--row` in the analysis grid. Versions and
+years default to those in `config.py`.
 
 ```bash
-python dep_coastlines/continental.py \
-  --vector-version 0.8.1 \
-  --continental-version 0.8.1 \
-  --shorelines True \
-  --ratesofchange True \
-  --hotspots True \
-  --hotspots-radius 15000 \
-  --hotspots-radius 5000 \
-  --hotspots-radius 1000 \
-  --baseline-year 2024 \
-  --include-styles \
-  --include-tiles
+# Mosaics; add --years 2025_2026 --overwrite True to rewrite recent years only
+python scripts/create_mosaic.py --column 63 --row 19
+
+# Coastlines and rates of change
+python scripts/create_coastlines.py --column 63 --row 19
+
+# Continental merge (after all tiles are done); see --help for options
+python scripts/continental.py
 ```
 
-### `scripts/clip_tide_data.py` — Clip Tide Model Data
+## Other tools
 
-Clips global FES2022b tidal model files to the Pacific region, optionally
-uploads them to S3, and writes a URL listing file.
+### Tide model data
 
-The input is the global
+`scripts/download_fes2022b.sh` downloads the global
 [FES2022b tide model from AVISO](https://www.aviso.altimetry.fr/en/data/products/auxiliary-products/global-tide-fes/release-fes22.html)
 (doi:[10.24400/527896/a01-2024.004](https://doi.org/10.24400/527896/a01-2024.004)),
-which requires an AVISO account to download. The input directory should
-contain one subdirectory per component (e.g. `ocean_tide/`, `load_tide/`),
-each holding the compressed `*.nc.xz` constituent files as distributed.
+which needs an AVISO account. `scripts/clip_tide_data.py` then clips it to
+the Pacific, uploads it to S3, and writes `data/tide_data_urls.txt`:
 
 ```bash
+scripts/download_fes2022b.sh
 python scripts/clip_tide_data.py \
-  /path/to/fes2022b \
+  data/fes2022b \
   --output-dir data/raw/tidal_models/fes2022b \
   --copy-to-s3 \
   --write-urls-to-file
 ```
 
-### `dep_coastlines/fix_lines_across_antimeridian.py` — Fix Antimeridian Crossings
-
-Reprojects vector geometries to EPSG:4326 and shifts negative longitudes so
-that lines crossing the antimeridian render correctly.
-
-```bash
-python dep_coastlines/fix_lines_across_antimeridian.py \
-  input.gpkg output.gpkg
-```
-
-### Other Operations
-
-#### Generating the grid and land raster
+### Generating the grid and land raster
 
 The study area is defined by two files that are built once and stored on S3
 under `dep_ls_coastlines/raw/grid/<version>/` in the project bucket, where
