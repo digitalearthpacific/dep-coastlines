@@ -5,7 +5,7 @@ from typing import Annotated, cast
 
 import boto3
 import geopandas as gpd
-from dask.distributed import Client
+from dask.distributed import Client, get_client
 from dep_tools.aws import object_exists
 from dep_tools.exceptions import EmptyCollectionError, NoOutputError
 from dep_tools.namers import S3ItemPath
@@ -176,8 +176,23 @@ def _process_all_years(
             )
         except (EmptyCollectionError, NoOutputError):
             continue
+        finally:
+            _restart_dask_workers()
 
     return paths
+
+
+def _restart_dask_workers() -> None:
+    """Restart the dask workers, if there is a client.
+
+    Worker memory grows from one period to the next and is not released, so
+    starting each period with fresh workers keeps the peak to one period's.
+    """
+    try:
+        client = get_client()
+    except ValueError:
+        return
+    client.restart()
 
 
 # Enable retries for each task in case of network instability.
