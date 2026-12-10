@@ -68,8 +68,8 @@ def process_id(
         overwrite: Whether to replace mosaics which already exist.
     """
     loader = ProjOdcLoader(
-        # Large chunks (a whole tile per scene and band) keep the number of
-        # tasks low; small chunks are much slower
+        # Small spatial chunks, so the median over time only needs every scene
+        # of one block in memory, not of the whole tile
         chunks=dict(band=1, time=1, x=1024, y=1024),
         resampling={"qa_pixel": "nearest", "*": "cubic"},
         fail_on_error=fail_on_read_error,

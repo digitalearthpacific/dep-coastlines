@@ -82,12 +82,16 @@ spec:
     retryStrategy:
       limit: "3"
       retryPolicy: "Always"
+    # 32Gi, then 64Gi, then 96Gi for later tries. Request equals limit so
+    # nodes aren't overpacked by pods using more than they asked for.
     podSpecPatch: |
       containers:
         - name: main
           resources:
+            requests:
+              memory: "{{=sprig.min((sprig.int(retries) + 1) * 32, 96)}}Gi"
             limits:
-              memory: "{{=(sprig.int(retries) + 1) * 96}}Gi"
+              memory: "{{=sprig.min((sprig.int(retries) + 1) * 32, 96)}}Gi"
     inputs:
       parameters:
       - name: column
@@ -99,10 +103,10 @@ spec:
       imagePullPolicy: IfNotPresent
       resources:
         requests:
-          memory: 48Gi
+          memory: 32Gi
           cpu: 4
         limits:
-          memory: 96Gi
+          memory: 32Gi
           cpu: 8
       command: [ python ]
       args:
