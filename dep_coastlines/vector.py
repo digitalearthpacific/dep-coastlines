@@ -315,9 +315,9 @@ def flag_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     """Mark features within the areas in data/areas_to_exclude.gpkg.
 
     The areas are drawn by hand where coastlines are known to be wrong, such
-    as inland water or lava flows. Features in them get a "certainty" of
-    "excluded area: <reason>", which replaces any earlier value. Lines that
-    cross the edge of an area are split there.
+    as inland water or lava flows. Features in them get the area's reason
+    (e.g. "lava") as their "certainty", which replaces any earlier value.
+    Lines that cross the edge of an area are split there.
 
     Args:
         features: Coastlines or rates of change points, with a CRS.
@@ -335,9 +335,7 @@ def flag_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         flagged = _split_lines_at_areas(features, areas)
 
     in_area = flagged.reason.notna()
-    flagged.loc[in_area, "certainty"] = (
-        "excluded area: " + flagged.loc[in_area, "reason"]
-    )
+    flagged.loc[in_area, "certainty"] = flagged.loc[in_area, "reason"]
     return flagged.drop(columns="reason")
 
 

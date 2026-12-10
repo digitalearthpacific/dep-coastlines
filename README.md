@@ -49,7 +49,7 @@ writeup is in process.
 - **Areas to exclude**: drawn by the project team where coastlines are
   known to be wrong (e.g. inland water, lava flows), in
   `data/areas_to_exclude.gpkg`. Shorelines and rates of change points in
-  them get a certainty of `excluded area: <reason>`. Changes take effect
+  them get the area's reason (e.g. `lava`) as their certainty. Changes take effect
   for shorelines at the next patch release and for rates of change at the
   next continental run.
 

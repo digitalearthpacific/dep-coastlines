@@ -60,18 +60,6 @@ from dep_coastlines.styles import STYLES_FILE, shoreline_styles
 from dep_coastlines.vector import calculate_roc_stats, flag_areas_to_exclude
 
 
-def output_schema(gdf):
-    """The output field types for `gdf`, from `vector_schema`.
-
-    The certainty field is widened from 25 characters so that excluded
-    area labels such as "excluded area: questionable data" fit.
-    """
-    schema = vector_schema(gdf)
-    if "certainty" in schema:
-        schema["certainty"] = "str:40"
-    return schema
-
-
 def wms_fields(gdf):
     """
     Calculates several addition fields required
@@ -403,7 +391,7 @@ def continental_cli(
                     OUTPUT_GPKG,
                     layer=layer_name,
                     schema={
-                        "properties": output_schema(hotspots_gdf),
+                        "properties": vector_schema(hotspots_gdf),
                         "geometry": "Point",
                     },
                     engine="fiona",  # needed for schema to work
@@ -417,7 +405,7 @@ def continental_cli(
                     OUTPUT_SHPS,
                     layer=f"coastlines_{continental_version}_{layer_name}",
                     schema={
-                        "properties": output_schema(hotspots_gdf),
+                        "properties": vector_schema(hotspots_gdf),
                         "geometry": "Point",
                     },
                     engine="fiona",
@@ -445,7 +433,7 @@ def continental_cli(
         OUTPUT_SHPS,
         layer=f"coastlines_{continental_version}_rates_of_change",
         schema={
-            "properties": output_schema(ratesofchange_shp),
+            "properties": vector_schema(ratesofchange_shp),
             "geometry": "Point",
         },
         engine="fiona",
@@ -458,7 +446,7 @@ def continental_cli(
         OUTPUT_SHPS,
         layer=f"coastlines_{continental_version}_shorelines_annual",
         schema={
-            "properties": output_schema(shorelines_gdf),
+            "properties": vector_schema(shorelines_gdf),
             "geometry": ["MultiLineString", "LineString"],
         },
         engine="fiona",

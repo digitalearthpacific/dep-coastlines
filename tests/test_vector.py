@@ -212,7 +212,7 @@ def test_flag_areas_to_exclude_flags_points_inside(lava_area):
     )
     output = flag_areas_to_exclude(points)
     assert output.index.name == "uid"
-    assert output.certainty.to_dict() == {"in": "excluded area: lava", "out": "good"}
+    assert output.certainty.to_dict() == {"in": "lava", "out": "good"}
 
 
 def test_flag_areas_to_exclude_splits_lines_at_area_edge(lava_area):
@@ -223,9 +223,9 @@ def test_flag_areas_to_exclude_splits_lines_at_area_edge(lava_area):
         dict(year=["2020"], certainty=["good"]), geometry=[line], crs=lava_area.crs
     )
     output = flag_areas_to_exclude(coastlines)
-    assert set(output.certainty) == {"excluded area: lava", "good"}
+    assert set(output.certainty) == {"lava", "good"}
     assert output.length.sum() == pytest.approx(line.length)
-    flagged = output.loc[output.certainty == "excluded area: lava"]
+    flagged = output.loc[output.certainty == "lava"]
     assert flagged.within(lava_area.geometry.iloc[0].buffer(1)).all()
 
 
