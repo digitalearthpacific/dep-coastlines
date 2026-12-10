@@ -125,6 +125,9 @@ class Cleaner(Processor):
         )
 
         coastlines, roc_points = add_attributes(coastlines, roc_points)
+        # Rates of change points are flagged in continental, after their
+        # certainty is set
+        coastlines = flag_areas_to_exclude(coastlines)
 
         water_index["year"] = water_index.year.astype(str)
         water_index = water_index.to_dataset("year")
@@ -178,11 +181,10 @@ def extract_coastlines(water_index: DataArray, mosaics: Dataset) -> gpd.GeoDataF
 
     certainty_masks = certainty_masking(mosaics, stdev_threshold=0.3)
     # pandas types set_index and reset_index as returning a DataFrame
-    coastlines = cast(
+    return cast(
         gpd.GeoDataFrame,
         contour_certainty(coastlines.set_index("year"), certainty_masks).reset_index(),
     )
-    return flag_areas_to_exclude(coastlines)
 
 
 def calculate_rates_of_change(
@@ -320,20 +322,26 @@ def flag_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     Lines that cross the edge of an area are split there.
 
     Args:
-        features: Coastlines or rates of change points, with a CRS.
+        features: Coastlines or rates of change points, with a CRS. Lines
+            need a named index (e.g. "year"), which is kept.
 
     Returns:
         The features with "certainty" set within the areas.
     """
+    # An empty frame has no bounds to load areas for
+    if features.empty:
+        return features
     areas = _load_areas_to_exclude(features)
     if areas.empty:
         return features
 
-    if (features.geom_type == "Point").all():
-        flagged = _join_points_to_areas(features, areas)
-    else:
-        flagged = _split_lines_at_areas(features, areas)
-
+    # rename_col must be given; its default renames the column to False
+    flagged = region_atttributes(
+        features,
+        areas,
+        attribute_col="reason",
+        rename_col="reason",  # pyright: ignore[reportArgumentType]
+    )
     in_area = flagged.reason.notna()
     flagged.loc[in_area, "certainty"] = flagged.loc[in_area, "reason"]
     return flagged.drop(columns="reason")
@@ -346,21 +354,21 @@ def _load_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     areas_file = Path(__file__).parents[1] / "data" / "areas_to_exclude.gpkg"
     # The bounding box is reprojected to the file's CRS by geopandas
     areas = gpd.read_file(areas_file, bbox=features, columns=["reason"])
+    _check_areas_to_exclude(areas)
     return areas.to_crs(features.crs)
 
 
-def _join_points_to_areas(
-    points: gpd.GeoDataFrame, areas: gpd.GeoDataFrame
-) -> gpd.GeoDataFrame:
-    """Add the "reason" of the area each point falls within, if any."""
-    # The areas don't overlap, so each point joins to at most one area
-    return points.sjoin(areas, how="left", predicate="within").drop(
-        columns="index_right"
-    )
+def _check_areas_to_exclude(areas: gpd.GeoDataFrame) -> None:
+    """Raise an error for areas that would be missed or counted twice.
 
-
-def _split_lines_at_areas(
-    lines: gpd.GeoDataFrame, areas: gpd.GeoDataFrame
-) -> gpd.GeoDataFrame:
-    """Split lines at area edges and add the "reason" of each part's area."""
-    return lines.overlay(areas, how="identity", keep_geom_type=True)
+    Raises:
+        ValueError: If an area has no reason, or areas overlap or touch.
+    """
+    if (areas.reason.isna() | (areas.reason.str.strip() == "")).any():
+        raise ValueError("every area in areas_to_exclude.gpkg needs a reason")
+    # Each area intersects itself, so any more matches are overlaps or touches
+    if len(areas.sjoin(areas, predicate="intersects")) > len(areas):
+        raise ValueError(
+            "areas in areas_to_exclude.gpkg overlap or touch; features in "
+            "both would be duplicated"
+        )

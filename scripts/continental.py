@@ -293,10 +293,13 @@ def continental_cli(
             "change layers are required. Run without --skip-merge first."
         )
 
-    # Certainty is set here, after the merge, so the points in the
-    # GeoPackage (and the tiles made from it) are replaced with these.
     ratesofchange_gdf = flag_areas_to_exclude(ratesofchange_gdf)
-    ratesofchange_gdf.to_file(OUTPUT_GPKG, layer="rates_of_change", engine="pyogrio")
+
+    # Save the statistics and certainty to the GeoPackage, which (and the
+    # tiles made from it) otherwise has only the merged tile points
+    ratesofchange_gdf.to_file(
+        OUTPUT_GPKG, layer="rates_of_change", engine="pyogrio", use_arrow=True
+    )
 
     #####################
     # Generate hotspots #
