@@ -39,10 +39,10 @@ def load_point_values(points: gpd.GeoDataFrame) -> pd.DataFrame:
         The input points with additional columns added.
 
     """
-    return (
-        _split_multiyears(_cast_all(points))
-        .groupby("time")
-        .apply(_pull_data_for_datetime)
+    points = _split_multiyears(_cast_all(points))
+    # Loop over groups: groupby.apply drops the grouping columns in pandas 3
+    return pd.concat(
+        _pull_data_for_datetime(group) for _, group in points.groupby("time")
     )
 
 
@@ -114,7 +114,9 @@ def _pull_data_for_datetime(
         print(f"{time}|{column}|{row}")
         return add_image_values(group, ds)
 
-    return df.groupby(["column", "row"]).apply(_pull_data_for_cell)
+    return pd.concat(
+        _pull_data_for_cell(group) for _, group in df.groupby(["column", "row"])
+    )
 
 
 def add_image_values(pts: gpd.GeoDataFrame, image: xr.Dataset) -> gpd.GeoDataFrame:
