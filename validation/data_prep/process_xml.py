@@ -78,4 +78,7 @@ if __name__ == "__main__":
     image_boxes = prep_xml()
     coastline_grid = gpd.read_file("data/raw/buffered_coastline_grid.gpkg")
     coastal_areas_in_boxes = image_boxes.overlay(coastline_grid, how="intersection")
-    coastal_areas_in_boxes.groupby("image_id").apply(calculate_valid_areas)
+    # pandas 3 drops the grouping column from each group; add it back
+    coastal_areas_in_boxes.groupby("image_id").apply(
+        lambda boxes: calculate_valid_areas(boxes.assign(image_id=boxes.name))
+    )

@@ -88,9 +88,12 @@ def main():
         gpd.read_file(S2_VALIDATION_LINES_FILE)
         .to_crs(3832)
         .groupby("set_id")
+        # pandas 3 drops the grouping column from each group; add it back
         .apply(
             lambda lines: compare_roc(
-                validation_contours=lines.dissolve(by="year").reset_index()
+                validation_contours=lines.assign(set_id=lines.name)
+                .dissolve(by="year")
+                .reset_index()
             )
         )
     )

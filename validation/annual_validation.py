@@ -123,9 +123,11 @@ def generate_lines_of_difference(validation_lines, coastlines):
 def main():
     validation_lines = load_validation_data()
     all_lines = (
+        # pandas 3 drops the grouping columns from each group; add them back
         validation_lines.groupby(["set_id", "year"]).apply(
-            lambda set: generate_lines_of_difference(
-                set, load_coastlines(set, year=set.year.iloc[0])
+            lambda lines: generate_lines_of_difference(
+                lines.assign(set_id=lines.name[0], year=lines.name[1]),
+                load_coastlines(lines, year=lines.name[1]),
             )
         )
         # add set_id back as a column
