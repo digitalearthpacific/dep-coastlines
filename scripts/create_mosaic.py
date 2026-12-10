@@ -4,8 +4,8 @@ from collections.abc import Iterable
 from typing import Annotated, cast
 
 import boto3
+import dask
 import geopandas as gpd
-from dask.distributed import Client
 from dep_tools.aws import object_exists
 from dep_tools.exceptions import EmptyCollectionError, NoOutputError
 from dep_tools.namers import S3ItemPath
@@ -322,9 +322,10 @@ def main(
     """
     configure_s3_access(cloud_defaults=True, requester_pays=True)
     boto3.setup_default_session()
-    # Threads in this process share data; separate worker processes would
-    # each hold copies of the scenes they exchange
-    with Client(processes=False):
+    # Dask's local thread pool: threads share data, where worker processes
+    # would each hold copies of the scenes they exchange, and it has far less
+    # per-task overhead than the distributed scheduler
+    with dask.config.set(scheduler="threads"):
         process_id(
             (int(column), int(row)),
             version,
