@@ -5,7 +5,7 @@ from typing import Annotated, cast
 
 import boto3
 import geopandas as gpd
-from dask.distributed import Client, get_client
+from dask.distributed import Client
 from dep_tools.aws import object_exists
 from dep_tools.exceptions import EmptyCollectionError, NoOutputError
 from dep_tools.namers import S3ItemPath
@@ -68,8 +68,8 @@ def process_id(
         overwrite: Whether to replace mosaics which already exist.
     """
     loader = ProjOdcLoader(
-        # Small spatial chunks, so the median over time only needs every scene
-        # of one block in memory, not of the whole tile
+        # Large chunks (a whole tile per scene and band) keep the number of
+        # tasks low; small chunks are much slower
         chunks=dict(band=1, time=1, x=1024, y=1024),
         resampling={"qa_pixel": "nearest", "*": "cubic"},
         fail_on_error=fail_on_read_error,
@@ -176,23 +176,8 @@ def _process_all_years(
             )
         except (EmptyCollectionError, NoOutputError):
             continue
-        finally:
-            _restart_dask_workers()
 
     return paths
-
-
-def _restart_dask_workers() -> None:
-    """Restart the dask workers, if there is a client.
-
-    Worker memory grows from one period to the next and is not released, so
-    starting each period with fresh workers keeps the peak to one period's.
-    """
-    try:
-        client = get_client()
-    except ValueError:
-        return
-    client.restart()
 
 
 # Enable retries for each task in case of network instability.
@@ -337,7 +322,9 @@ def main(
     """
     configure_s3_access(cloud_defaults=True, requester_pays=True)
     boto3.setup_default_session()
-    with Client():
+    # Threads in this process share data; separate worker processes would
+    # each hold copies of the scenes they exchange
+    with Client(processes=False):
         process_id(
             (int(column), int(row)),
             version,
