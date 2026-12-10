@@ -178,10 +178,11 @@ def extract_coastlines(water_index: DataArray, mosaics: Dataset) -> gpd.GeoDataF
 
     certainty_masks = certainty_masking(mosaics, stdev_threshold=0.3)
     # pandas types set_index and reset_index as returning a DataFrame
-    return cast(
+    coastlines = cast(
         gpd.GeoDataFrame,
         contour_certainty(coastlines.set_index("year"), certainty_masks).reset_index(),
     )
+    return flag_areas_to_exclude(coastlines)
 
 
 def calculate_rates_of_change(
@@ -308,3 +309,60 @@ def calculate_roc_stats(
         ratesofchange.valid_obs < minimum_valid_observations, "certainty"
     ] = "insufficient observations"
     return ratesofchange
+
+
+def flag_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Mark features within the areas in data/areas_to_exclude.gpkg.
+
+    The areas are drawn by hand where coastlines are known to be wrong, such
+    as inland water or lava flows. Features in them get a "certainty" of
+    "excluded area: <reason>", which replaces any earlier value. Lines that
+    cross the edge of an area are split there.
+
+    Args:
+        features: Coastlines or rates of change points, with a CRS.
+
+    Returns:
+        The features with "certainty" set within the areas.
+    """
+    areas = _load_areas_to_exclude(features)
+    if areas.empty:
+        return features
+
+    if (features.geom_type == "Point").all():
+        flagged = _join_points_to_areas(features, areas)
+    else:
+        flagged = _split_lines_at_areas(features, areas)
+
+    in_area = flagged.reason.notna()
+    flagged.loc[in_area, "certainty"] = (
+        "excluded area: " + flagged.loc[in_area, "reason"]
+    )
+    return flagged.drop(columns="reason")
+
+
+def _load_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Load the areas to exclude that overlap the bounds of `features`."""
+    assert features.crs is not None
+    # Relative to the repository, so this works from any directory
+    areas_file = Path(__file__).parents[1] / "data" / "areas_to_exclude.gpkg"
+    # The bounding box is reprojected to the file's CRS by geopandas
+    areas = gpd.read_file(areas_file, bbox=features, columns=["reason"])
+    return areas.to_crs(features.crs)
+
+
+def _join_points_to_areas(
+    points: gpd.GeoDataFrame, areas: gpd.GeoDataFrame
+) -> gpd.GeoDataFrame:
+    """Add the "reason" of the area each point falls within, if any."""
+    # The areas don't overlap, so each point joins to at most one area
+    return points.sjoin(areas, how="left", predicate="within").drop(
+        columns="index_right"
+    )
+
+
+def _split_lines_at_areas(
+    lines: gpd.GeoDataFrame, areas: gpd.GeoDataFrame
+) -> gpd.GeoDataFrame:
+    """Split lines at area edges and add the "reason" of each part's area."""
+    return lines.overlay(areas, how="identity", keep_geom_type=True)

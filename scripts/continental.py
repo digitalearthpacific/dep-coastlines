@@ -57,7 +57,19 @@ from dep_coastlines.config import (
 )
 from dep_coastlines.io.source_items import combine_source_items
 from dep_coastlines.styles import STYLES_FILE, shoreline_styles
-from dep_coastlines.vector import calculate_roc_stats
+from dep_coastlines.vector import calculate_roc_stats, flag_areas_to_exclude
+
+
+def output_schema(gdf):
+    """The output field types for `gdf`, from `vector_schema`.
+
+    The certainty field is widened from 25 characters so that excluded
+    area labels such as "excluded area: questionable data" fit.
+    """
+    schema = vector_schema(gdf)
+    if "certainty" in schema:
+        schema["certainty"] = "str:40"
+    return schema
 
 
 def wms_fields(gdf):
@@ -293,6 +305,11 @@ def continental_cli(
             "change layers are required. Run without --skip-merge first."
         )
 
+    # Certainty is set here, after the merge, so the points in the
+    # GeoPackage (and the tiles made from it) are replaced with these.
+    ratesofchange_gdf = flag_areas_to_exclude(ratesofchange_gdf)
+    ratesofchange_gdf.to_file(OUTPUT_GPKG, layer="rates_of_change", engine="pyogrio")
+
     #####################
     # Generate hotspots #
     #####################
@@ -386,7 +403,7 @@ def continental_cli(
                     OUTPUT_GPKG,
                     layer=layer_name,
                     schema={
-                        "properties": vector_schema(hotspots_gdf),
+                        "properties": output_schema(hotspots_gdf),
                         "geometry": "Point",
                     },
                     engine="fiona",  # needed for schema to work
@@ -400,7 +417,7 @@ def continental_cli(
                     OUTPUT_SHPS,
                     layer=f"coastlines_{continental_version}_{layer_name}",
                     schema={
-                        "properties": vector_schema(hotspots_gdf),
+                        "properties": output_schema(hotspots_gdf),
                         "geometry": "Point",
                     },
                     engine="fiona",
@@ -428,7 +445,7 @@ def continental_cli(
         OUTPUT_SHPS,
         layer=f"coastlines_{continental_version}_rates_of_change",
         schema={
-            "properties": vector_schema(ratesofchange_shp),
+            "properties": output_schema(ratesofchange_shp),
             "geometry": "Point",
         },
         engine="fiona",
@@ -441,7 +458,7 @@ def continental_cli(
         OUTPUT_SHPS,
         layer=f"coastlines_{continental_version}_shorelines_annual",
         schema={
-            "properties": vector_schema(shorelines_gdf),
+            "properties": output_schema(shorelines_gdf),
             "geometry": ["MultiLineString", "LineString"],
         },
         engine="fiona",

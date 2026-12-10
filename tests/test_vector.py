@@ -10,7 +10,7 @@ from dask.distributed import Client
 from dep_tools.task import NoOutputError
 from fit_model import train
 from joblib import dump
-from shapely.geometry import box
+from shapely.geometry import LineString, Point, box
 
 from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import VECTOR_DATASET_ID
@@ -21,7 +21,10 @@ from dep_coastlines.vector import (
     add_attributes,
     calculate_rates_of_change,
     calculate_roc_stats,
+    flag_areas_to_exclude,
 )
+
+AREAS_TO_EXCLUDE_FILE = Path(__file__).parents[1] / "data" / "areas_to_exclude.gpkg"
 
 # A small island in the northwest corner of the test tile (see conftest.py).
 # The window is in pixels of the tile's 30 m grid and in its CRS (EPSG:32660).
@@ -187,6 +190,50 @@ def test_add_attributes_adds_eez_territory(existing_coastlines, existing_roc_poi
     assert (coastlines.eez_territory == "FJI").all()
     assert (roc_points.eez_territory == "FJI").all()
     assert coastlines.index.name == "year"
+
+
+# flag_areas_to_exclude
+@pytest.fixture(scope="module")
+def lava_area() -> gpd.GeoDataFrame:
+    # A real lava flow area on Savai'i, Samoa, from data/areas_to_exclude.gpkg
+    areas = gpd.read_file(AREAS_TO_EXCLUDE_FILE)
+    return areas.loc[areas.reason == "lava"].iloc[[0]]
+
+
+def test_flag_areas_to_exclude_flags_points_inside(lava_area):
+    inside = lava_area.representative_point().iloc[0]
+    _, _, max_x, _ = lava_area.total_bounds
+    outside = Point(max_x + 1_000, inside.y)
+    points = gpd.GeoDataFrame(
+        dict(certainty=["good", "good"]),
+        geometry=[inside, outside],
+        index=pd.Index(["in", "out"], name="uid"),
+        crs=lava_area.crs,
+    )
+    output = flag_areas_to_exclude(points)
+    assert output.index.name == "uid"
+    assert output.certainty.to_dict() == {"in": "excluded area: lava", "out": "good"}
+
+
+def test_flag_areas_to_exclude_splits_lines_at_area_edge(lava_area):
+    inside = lava_area.representative_point().iloc[0]
+    _, _, max_x, _ = lava_area.total_bounds
+    line = LineString([(inside.x, inside.y), (max_x + 1_000, inside.y)])
+    coastlines = gpd.GeoDataFrame(
+        dict(year=["2020"], certainty=["good"]), geometry=[line], crs=lava_area.crs
+    )
+    output = flag_areas_to_exclude(coastlines)
+    assert set(output.certainty) == {"excluded area: lava", "good"}
+    assert output.length.sum() == pytest.approx(line.length)
+    flagged = output.loc[output.certainty == "excluded area: lava"]
+    assert flagged.within(lava_area.geometry.iloc[0].buffer(1)).all()
+
+
+def test_flag_areas_to_exclude_ignores_features_far_away(existing_roc_points):
+    # The test tile in Fiji has no areas to exclude
+    points = existing_roc_points.set_index("uid").assign(certainty="good")
+    output = flag_areas_to_exclude(points)
+    assert output.equals(points)
 
 
 # Cleaner
