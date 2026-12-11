@@ -335,16 +335,32 @@ def flag_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     if areas.empty:
         return features
 
-    # rename_col must be given; its default renames the column to False
-    flagged = region_atttributes(
-        features,
-        areas,
-        attribute_col="reason",
-        rename_col="reason",  # pyright: ignore[reportArgumentType]
-    )
+    flagged = join_regions(features, areas, "reason")
     in_area = flagged.reason.notna()
     flagged.loc[in_area, "certainty"] = flagged.loc[in_area, "reason"]
-    return flagged.drop(columns="reason")
+    return cast(gpd.GeoDataFrame, flagged.drop(columns="reason"))
+
+
+def join_regions(
+    features: gpd.GeoDataFrame, regions: gpd.GeoDataFrame, column: str
+) -> gpd.GeoDataFrame:
+    """Add `column` of the region each feature is in, splitting lines at
+    region edges.
+
+    Like :func:`coastlines.vector.region_atttributes`, but keeps the type of
+    the index (e.g. an integer year).
+    """
+    # rename_col must be given; its default renames the column to False
+    joined = region_atttributes(
+        features,
+        regions,
+        attribute_col=column,
+        rename_col=column,  # pyright: ignore[reportArgumentType]
+    )
+    # Its overlay of lines makes an integer index float
+    joined.index = joined.index.astype(features.index.dtype)
+    # region_atttributes returns GeoDataFrames, but isn't annotated
+    return cast(gpd.GeoDataFrame, joined)
 
 
 def _load_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:

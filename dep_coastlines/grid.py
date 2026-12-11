@@ -394,8 +394,8 @@ def _full_aoi() -> gpd.GeoDataFrame:
 def _osm_land_additions() -> gpd.GeoDataFrame:
     """Load land that GADM is missing from the Overture Maps copy of OSM land.
 
-    GADM leaves out some small islands (for example southern Jaluit Atoll and
-    Kili Island in the Marshall Islands, see issue #58). Without them, those
+    GADM leaves out some small islands (for example southern Jaluit Atoll,
+    Kili Island and western Mili Atoll in the Marshall Islands, see issue #58). Without them, those
     areas fall outside the processing grid and are never mapped. To add
     another area, append it to `areas`.
 
@@ -409,6 +409,7 @@ def _osm_land_additions() -> gpd.GeoDataFrame:
     areas = {
         "Jaluit Atoll, MHL": (169.40, 5.70, 169.80, 6.35),
         "Kili Island, MHL": (169.08, 5.60, 169.16, 5.68),
+        "Mili Atoll, MHL": (171.68, 5.92, 172.18, 6.30),
     }
     overture_bucket = "overturemaps-us-west-2/release"
     release = config.OVERTURE_RELEASE

@@ -56,6 +56,11 @@ from dep_coastlines.config import (
     VECTOR_VERSION,
 )
 from dep_coastlines.io.source_items import combine_source_items
+from dep_coastlines.lagoon_identification import (
+    flag_lagoon_shorelines,
+    flag_lagoon_side,
+    load_atolls,
+)
 from dep_coastlines.styles import STYLES_FILE, shoreline_styles
 from dep_coastlines.vector import calculate_roc_stats, flag_areas_to_exclude
 
@@ -159,6 +164,13 @@ def wms_fields(gdf):
     default=True,
     help="Set this to indicate whether to produce tiles.",
 )
+@click.option(
+    "--mcrmp-dir",
+    type=click.Path(path_type=Path),
+    default="data/mcrmp",
+    help="The MCRMP atoll maps, as downloaded by scripts/download_mcrmp.py. "
+    "Used to flag rates of change points facing atoll lagoons.",
+)
 def continental_cli(
     vector_version,
     continental_version,
@@ -168,6 +180,7 @@ def continental_cli(
     baseline_year,
     include_styles,
     include_tiles,
+    mcrmp_dir,
 ):
     log = configure_logging("Continental layers and hotspots generation")
 
@@ -293,12 +306,21 @@ def continental_cli(
             "change layers are required. Run without --skip-merge first."
         )
 
+    ratesofchange_gdf = flag_lagoon_side(ratesofchange_gdf, load_atolls(mcrmp_dir))
+    shorelines_gdf = flag_lagoon_shorelines(shorelines_gdf, ratesofchange_gdf)
+    # After the lagoon flags, so hand-drawn reasons replace them. Shorelines
+    # were flagged per tile too, but the lagoon flags may have replaced that.
     ratesofchange_gdf = flag_areas_to_exclude(ratesofchange_gdf)
+    shorelines_gdf = flag_areas_to_exclude(shorelines_gdf)
 
-    # Save the statistics and certainty to the GeoPackage, which (and the
-    # tiles made from it) otherwise has only the merged tile points
+    # Save the flags (and the statistics) to the GeoPackage, which (and the
+    # tiles made from it) otherwise has only the merged tile features
     ratesofchange_gdf.to_file(
         OUTPUT_GPKG, layer="rates_of_change", engine="pyogrio", use_arrow=True
+    )
+    # Sorted by year, as the merge writes them
+    shorelines_gdf.sort_index().to_file(
+        OUTPUT_GPKG, layer="shorelines_annual", engine="pyogrio", use_arrow=True
     )
 
     #####################
