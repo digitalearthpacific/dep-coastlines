@@ -46,6 +46,11 @@ writeup is in process.
   the project bucket at `aoi/country_boundary_eez.gpkg`.
 - **Cloud model training points**: labelled by the project team on the
   mosaics, in `scripts/cloud_model/cloud_model_training_points.gpkg`.
+- **Areas to exclude**: drawn by the project team where coastlines are
+  known to be wrong (e.g. inland water, lava flows), in
+  `data/areas_to_exclude.gpkg`. Shorelines and rates of change points in
+  them get the area's reason (e.g. `lava`) as their certainty. Changes take effect
+  at the next continental run.
 
 ### Validation data
 

@@ -394,10 +394,13 @@ def _full_aoi() -> gpd.GeoDataFrame:
 def _osm_land_additions() -> gpd.GeoDataFrame:
     """Load land that GADM is missing from the Overture Maps copy of OSM land.
 
-    GADM leaves out some small islands (for example southern Jaluit Atoll and
-    Kili Island in the Marshall Islands, see issue #58). Without them, those
-    areas fall outside the processing grid and are never mapped. To add
-    another area, append it to `areas`.
+    GADM leaves out some small islands (for example southern Jaluit Atoll,
+    Kili Island and western Mili Atoll in the Marshall Islands, see issue
+    #58). Without them, those areas fall outside the processing grid and are
+    never mapped. To add another area, append it to `areas`.
+
+    This land is also the land mask used when cleaning, so check that
+    Overture doesn't map an area's lagoon as land before adding it.
 
     The Overture release is pinned in `config.OVERTURE_RELEASE` so a rebuild
     gives the same land each time. Overture only keeps recent releases, so a
@@ -409,6 +412,14 @@ def _osm_land_additions() -> gpd.GeoDataFrame:
     areas = {
         "Jaluit Atoll, MHL": (169.40, 5.70, 169.80, 6.35),
         "Kili Island, MHL": (169.08, 5.60, 169.16, 5.68),
+        "Mili Atoll, MHL": (171.68, 5.92, 172.18, 6.30),
+        "Funafuti Atoll, TUV": (179.01, -8.66, 179.21, -8.42),
+        "Rose Atoll, ASM": (-168.18, -14.57, -168.13, -14.52),
+        "Fatu Hiva, PYF": (-138.70, -10.56, -138.60, -10.41),
+        "Motane, PYF": (-138.85, -10.03, -138.79, -9.94),
+        "Lopevi, VUT": (168.30, -16.54, 168.38, -16.48),
+        "Eastern Vanikoro, SLB": (166.94, -11.67, 167.01, -11.60),
+        "Grande Terre west coast, NCL": (166.02, -22.10, 166.07, -22.02),
     }
     overture_bucket = "overturemaps-us-west-2/release"
     release = config.OVERTURE_RELEASE

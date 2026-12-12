@@ -55,6 +55,7 @@ combine_as_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["scripts", "scripts/cloud_model"]
+markers = ["aws: needs AWS credentials, so it is skipped in CI"]
 
 [tool.pyright]
 # The tests import the scripts directly, as pytest does via pythonpath

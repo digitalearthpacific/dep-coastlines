@@ -56,8 +56,14 @@ from dep_coastlines.config import (
     VECTOR_VERSION,
 )
 from dep_coastlines.io.source_items import combine_source_items
+from dep_coastlines.lagoon_identification import (
+    download_mcrmp,
+    flag_lagoon_shorelines,
+    flag_lagoon_side,
+    load_atolls,
+)
 from dep_coastlines.styles import STYLES_FILE, shoreline_styles
-from dep_coastlines.vector import calculate_roc_stats
+from dep_coastlines.vector import calculate_roc_stats, flag_areas_to_exclude
 
 
 def wms_fields(gdf):
@@ -159,6 +165,13 @@ def wms_fields(gdf):
     default=True,
     help="Set this to indicate whether to produce tiles.",
 )
+@click.option(
+    "--mcrmp-dir",
+    type=click.Path(path_type=Path),
+    default="data/mcrmp",
+    help="Where the MCRMP atoll maps are downloaded to, if they aren't "
+    "there already. Used to flag features facing atoll lagoons.",
+)
 def continental_cli(
     vector_version,
     continental_version,
@@ -168,6 +181,7 @@ def continental_cli(
     baseline_year,
     include_styles,
     include_tiles,
+    mcrmp_dir,
 ):
     log = configure_logging("Continental layers and hotspots generation")
 
@@ -292,6 +306,23 @@ def continental_cli(
             "Continental-scale annual shoreline and rates of "
             "change layers are required. Run without --skip-merge first."
         )
+
+    download_mcrmp(mcrmp_dir)
+    ratesofchange_gdf = flag_lagoon_side(ratesofchange_gdf, load_atolls(mcrmp_dir))
+    shorelines_gdf = flag_lagoon_shorelines(shorelines_gdf, ratesofchange_gdf)
+    # After the lagoon flags, so hand-drawn reasons replace them
+    ratesofchange_gdf = flag_areas_to_exclude(ratesofchange_gdf)
+    shorelines_gdf = flag_areas_to_exclude(shorelines_gdf)
+
+    # Save the flags (and the statistics) to the GeoPackage, which (and the
+    # tiles made from it) otherwise has only the merged tile features
+    ratesofchange_gdf.to_file(
+        OUTPUT_GPKG, layer="rates_of_change", engine="pyogrio", use_arrow=True
+    )
+    # Sorted by year, as the merge writes them
+    shorelines_gdf.sort_index().to_file(
+        OUTPUT_GPKG, layer="shorelines_annual", engine="pyogrio", use_arrow=True
+    )
 
     #####################
     # Generate hotspots #
@@ -428,7 +459,7 @@ def continental_cli(
         OUTPUT_SHPS,
         layer=f"coastlines_{continental_version}_rates_of_change",
         schema={
-            "properties": vector_schema(ratesofchange_shp),
+            "properties": shapefile_schema(ratesofchange_shp),
             "geometry": "Point",
         },
         engine="fiona",
@@ -441,7 +472,7 @@ def continental_cli(
         OUTPUT_SHPS,
         layer=f"coastlines_{continental_version}_shorelines_annual",
         schema={
-            "properties": vector_schema(shorelines_gdf),
+            "properties": shapefile_schema(shorelines_gdf),
             "geometry": ["MultiLineString", "LineString"],
         },
         engine="fiona",
@@ -475,6 +506,21 @@ def continental_cli(
         build_tiles(OUTPUT_GPKG, OUTPUT_TILES)
 
     upload_dir(output_dir, continental_version)
+
+
+def shapefile_schema(gdf: pd.DataFrame) -> dict[str, str]:
+    """The shapefile field types of `gdf`, as from `vector_schema`.
+
+    `vector_schema` makes any column it doesn't know a float, which writes
+    text as 0. Text columns it doesn't know are written as text instead.
+    """
+    schema = vector_schema(gdf)
+    text_columns = gdf.reset_index().select_dtypes(["object", "string"]).columns
+    return schema | {
+        column: "str"
+        for column in text_columns
+        if column in schema and schema[column].startswith("float")
+    }
 
 
 def write_continental_source_items(

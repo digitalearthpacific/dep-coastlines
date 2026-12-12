@@ -102,11 +102,13 @@ def test_mosaic_periods_treats_empty_years_as_all_years():
     assert mosaic_periods("2000", "") == mosaic_periods("2000")
 
 
+@pytest.mark.aws
 def test_is_written_finds_an_existing_period(existing_mosaic_version):
     itempath = coastlineItemPath(MOSAIC_DATASET_ID, existing_mosaic_version, "2021")
     assert is_written(itempath, (63, 19))
 
 
+@pytest.mark.aws
 def test_is_written_is_false_for_a_missing_period(existing_mosaic_version):
     itempath = coastlineItemPath(MOSAIC_DATASET_ID, existing_mosaic_version, "1900")
     assert not is_written(itempath, (63, 19))

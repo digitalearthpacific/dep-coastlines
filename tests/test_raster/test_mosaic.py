@@ -57,12 +57,14 @@ def small_mosaic() -> xr.Dataset:
     return processor.process(data, area).compute()
 
 
+@pytest.mark.aws
 def test_mosaic_bands_can_be_written(small_mosaic):
     # Each band's nodata must fit its type, or writing the COG fails
     for name, band in small_mosaic.data_vars.items():
         assert len(to_cog(band)) > 0, name
 
 
+@pytest.mark.aws
 def test_mosaic_count_has_no_nodata(small_mosaic):
     assert small_mosaic["count"].dtype == "int16"
     assert small_mosaic["count"].odc.nodata is None

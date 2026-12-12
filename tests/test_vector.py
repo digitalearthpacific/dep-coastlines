@@ -10,7 +10,7 @@ from dask.distributed import Client
 from dep_tools.task import NoOutputError
 from fit_model import train
 from joblib import dump
-from shapely.geometry import box
+from shapely.geometry import LineString, Point, box
 
 from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import VECTOR_DATASET_ID
@@ -18,9 +18,11 @@ from dep_coastlines.grid import grid_is_built
 from dep_coastlines.io import MultiyearMosaicLoader
 from dep_coastlines.vector import (
     Cleaner,
+    _check_areas_to_exclude,
     add_attributes,
     calculate_rates_of_change,
     calculate_roc_stats,
+    flag_areas_to_exclude,
 )
 
 # A small island in the northwest corner of the test tile (see conftest.py).
@@ -187,6 +189,91 @@ def test_add_attributes_adds_eez_territory(existing_coastlines, existing_roc_poi
     assert (coastlines.eez_territory == "FJI").all()
     assert (roc_points.eez_territory == "FJI").all()
     assert coastlines.index.name == "year"
+
+
+# flag_areas_to_exclude
+@pytest.fixture(scope="module")
+def areas_to_exclude() -> gpd.GeoDataFrame:
+    return gpd.read_file(Path(__file__).parents[1] / "data" / "areas_to_exclude.gpkg")
+
+
+@pytest.fixture(scope="module")
+def lava_area(areas_to_exclude) -> gpd.GeoDataFrame:
+    # A real lava flow area on Savai'i, Samoa
+    return areas_to_exclude.loc[areas_to_exclude.reason == "lava"].iloc[[0]]
+
+
+@pytest.fixture(scope="module")
+def inside_and_outside(lava_area) -> tuple[Point, Point]:
+    # A point inside the lava area, and one 1 km east of it
+    inside = lava_area.representative_point().iloc[0]
+    _, _, max_x, _ = lava_area.total_bounds
+    return inside, Point(max_x + 1_000, inside.y)
+
+
+def test_flag_areas_to_exclude_flags_points_inside(lava_area, inside_and_outside):
+    points = gpd.GeoDataFrame(
+        dict(certainty=["good", "good"]),
+        geometry=list(inside_and_outside),
+        index=pd.Index(["in", "out"], name="uid"),
+        crs=lava_area.crs,
+    )
+    output = flag_areas_to_exclude(points)
+    assert output.index.name == "uid"
+    assert output.certainty.to_dict() == {"in": "lava", "out": "good"}
+
+
+def test_flag_areas_to_exclude_splits_lines_at_area_edge(lava_area, inside_and_outside):
+    line = LineString(inside_and_outside)
+    coastlines = gpd.GeoDataFrame(
+        dict(certainty=["good"]),
+        geometry=[line],
+        index=pd.Index(["2020"], name="year"),
+        crs=lava_area.crs,
+    )
+    output = flag_areas_to_exclude(coastlines)
+    assert output.index.name == "year"
+    assert set(output.certainty) == {"lava", "good"}
+    assert output.length.sum() == pytest.approx(line.length)
+    flagged = output.loc[output.certainty == "lava"]
+    assert flagged.within(lava_area.geometry.iloc[0].buffer(1)).all()
+
+
+def test_flag_areas_to_exclude_ignores_features_far_away(existing_roc_points):
+    # The test tile in Fiji has no areas to exclude
+    points = existing_roc_points.set_index("uid").assign(certainty="good")
+    output = flag_areas_to_exclude(points.copy())
+    assert output.equals(points)
+
+
+def test_flag_areas_to_exclude_returns_empty_input(existing_roc_points):
+    empty = existing_roc_points.iloc[0:0]
+    assert flag_areas_to_exclude(empty).empty
+
+
+@pytest.mark.parametrize(
+    "reasons, offset",
+    [
+        # A missing reason
+        (["lava", None], 10_000),
+        # Two areas overlapping
+        (["lava", "inland"], 500),
+        # Two areas sharing an edge
+        (["lava", "inland"], 1_000),
+    ],
+)
+def test_check_areas_to_exclude_rejects_bad_areas(reasons, offset):
+    areas = gpd.GeoDataFrame(
+        dict(reason=reasons),
+        geometry=[box(0, 0, 1_000, 1_000), box(offset, 0, offset + 1_000, 1_000)],
+        crs=3832,
+    )
+    with pytest.raises(ValueError):
+        _check_areas_to_exclude(areas)
+
+
+def test_check_areas_to_exclude_accepts_the_areas_file(areas_to_exclude):
+    _check_areas_to_exclude(areas_to_exclude)
 
 
 # Cleaner

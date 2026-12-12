@@ -41,14 +41,16 @@ def osm_additions() -> gpd.GeoDataFrame:
 
 @pytest.fixture(scope="module")
 def missing_land_points(osm_additions) -> gpd.GeoSeries:
-    """One point on Kili Island and one on the largest southern Jaluit islet."""
+    """One point each on Kili Island, the largest southern Jaluit islet and
+    the largest islet in the gap in western Mili Atoll."""
     kili = osm_additions.loc[osm_additions.name == "Kili Island, MHL"]
     jaluit = osm_additions.loc[osm_additions.name == "Jaluit Atoll, MHL"]
     southern_jaluit = jaluit.loc[jaluit.representative_point().y < 6.0]
-    largest_southern = southern_jaluit.loc[
-        [southern_jaluit.to_crs(PACIFIC_EPSG).area.idxmax()]
-    ]
-    return pd.concat([kili, largest_southern]).representative_point()
+    mili = osm_additions.loc[osm_additions.name == "Mili Atoll, MHL"]
+    western_mili = mili.loc[mili.intersects(box(171.835, 6.049, 171.863, 6.070))]
+    return pd.concat(
+        [kili, _largest(southern_jaluit), _largest(western_mili)]
+    ).representative_point()
 
 
 def test_gadm_is_missing_the_land(mhl_gadm, missing_land_points):
@@ -59,3 +61,8 @@ def test_gadm_is_missing_the_land(mhl_gadm, missing_land_points):
 def test_osm_additions_cover_the_land(mhl_gadm, osm_additions, missing_land_points):
     combined_land = pd.concat([mhl_gadm, osm_additions]).union_all()
     assert missing_land_points.within(combined_land).all()
+
+
+def _largest(polygons: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """The polygon with the largest area, as a one-row GeoDataFrame."""
+    return polygons.loc[[polygons.to_crs(PACIFIC_EPSG).area.idxmax()]]
