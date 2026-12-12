@@ -57,6 +57,7 @@ from dep_coastlines.config import (
 )
 from dep_coastlines.io.source_items import combine_source_items
 from dep_coastlines.lagoon_identification import (
+    download_mcrmp,
     flag_lagoon_shorelines,
     flag_lagoon_side,
     load_atolls,
@@ -168,8 +169,8 @@ def wms_fields(gdf):
     "--mcrmp-dir",
     type=click.Path(path_type=Path),
     default="data/mcrmp",
-    help="The MCRMP atoll maps, as downloaded by scripts/download_mcrmp.py. "
-    "Used to flag rates of change points facing atoll lagoons.",
+    help="Where the MCRMP atoll maps are downloaded to, if they aren't "
+    "there already. Used to flag features facing atoll lagoons.",
 )
 def continental_cli(
     vector_version,
@@ -306,6 +307,7 @@ def continental_cli(
             "change layers are required. Run without --skip-merge first."
         )
 
+    download_mcrmp(mcrmp_dir)
     ratesofchange_gdf = flag_lagoon_side(ratesofchange_gdf, load_atolls(mcrmp_dir))
     shorelines_gdf = flag_lagoon_shorelines(shorelines_gdf, ratesofchange_gdf)
     # After the lagoon flags, so hand-drawn reasons replace them. Shorelines

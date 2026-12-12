@@ -6,7 +6,7 @@ This does not completely invalidate the data for lagoon-side land but
 it does reduce certainty.
 
 Lagoons, ocean and islets come from the MCRMP atoll maps (Andréfouët et al.
-2023), downloaded with scripts/download_mcrmp.py. Land and water come from the
+2023), downloaded by :func:`download_mcrmp`. Land and water come from the
 coastlines water index of every tile covering an atoll, so each atoll is done
 in one piece. For each point near an atoll:
 
@@ -24,10 +24,15 @@ Points and shorelines facing the lagoon, or whose side stays ambiguous, get a
 low certainty (see SIDE_CERTAINTY).
 """
 
+import json
 import warnings
+import zipfile
+from collections.abc import Sequence
+from io import BytesIO
 from pathlib import Path
 from typing import cast
 from urllib.error import HTTPError
+from urllib.request import urlopen
 
 import geopandas as gpd
 import numpy as np
@@ -55,6 +60,9 @@ from dep_coastlines.config import (
 )
 from dep_coastlines.grid import buffered_grid
 from dep_coastlines.vector import join_regions
+
+MCRMP_SERVER = "https://dataverse.ird.fr"
+"""str: The Dataverse server the MCRMP atoll maps are downloaded from."""
 
 SIDE_CERTAINTY = {"lagoon": "lagoon side", "ambiguous": "unclear side"}
 """dict: The certainty given to features by their side. Features whose side
@@ -108,11 +116,11 @@ def flag_lagoon_side(
     sides = np.full(len(points), None, dtype=object)
     for atoll, group in near.groupby("atoll"):
         parts = atolls.loc[atolls.atoll == atoll].set_index("part").geometry
-        atoll_sides = _atoll_sides(group.geometry, parts)
-        if atoll_sides is None:
+        water_index = load_water_index(parts)
+        if water_index is None:
             warnings.warn(f"No water index for {atoll}; its points are not labelled")
             continue
-        sides[group.index] = atoll_sides
+        sides[group.index] = label_atoll(group.geometry, parts, water_index)
 
     return _set_side_certainty(cast(gpd.GeoDataFrame, points.assign(side=sides)))
 
@@ -151,7 +159,7 @@ def load_atolls(mcrmp_dir: Path) -> gpd.GeoDataFrame:
     """Load the outline, lagoon, forereef and islets of every MCRMP atoll.
 
     Args:
-        mcrmp_dir: The folder scripts/download_mcrmp.py unpacked MCRMP into,
+        mcrmp_dir: The folder :func:`download_mcrmp` unpacked MCRMP into,
             with one folder per country and one shapefile per atoll.
 
     Returns:
@@ -161,23 +169,63 @@ def load_atolls(mcrmp_dir: Path) -> gpd.GeoDataFrame:
     paths = sorted(mcrmp_dir.glob("*/*.shp"))
     if not paths:
         raise FileNotFoundError(
-            f"No MCRMP atolls in {mcrmp_dir}. "
-            "Download them with scripts/download_mcrmp.py."
+            f"No MCRMP atolls in {mcrmp_dir}. " "Download them with download_mcrmp."
         )
     return gpd.GeoDataFrame(pd.concat(map(_load_atoll, paths), ignore_index=True))
 
 
-def load_water_index(tiles: gpd.GeoDataFrame, area: Geometry) -> xr.Dataset | None:
-    """Load the coastlines water index of `tiles` over `area`, as one raster.
+def download_mcrmp(
+    output_dir: Path, countries: Sequence[str] = (), dataset_version: str = "1.1"
+) -> None:
+    """Download and unpack the MCRMP atoll maps of Pacific countries.
+
+    MCRMP "Atolls of the World" (Andréfouët et al. 2023) is on IRD's
+    DataSuds, a Dataverse server, under CC BY-NC-SA 4.0. Pacific countries
+    are in two of its datasets: "Atolls of Pacific Ocean"
+    (https://doi.org/10.23708/OS20O0) and "Atolls of France"
+    (https://doi.org/10.23708/LHTEVZ), which has New Caledonia, French
+    Polynesia and Wallis and Futuna. Each country (or island group) is one zip
+    of shapefiles, one per atoll, unpacked to a folder named after the zip,
+    e.g. "Marshall Islands-29". Countries already on disk are skipped.
 
     Args:
-        tiles: Cells of the analysis grid, indexed by (column, row). Tiles
-            without coastlines are skipped.
-        area: The area to load, in the CRS to load it in.
+        output_dir: The folder to unpack each country's zip into.
+        countries: Country names as in the zip names, without the atoll
+            count (e.g. "Kiribati" for "Kiribati-24.zip"). All if empty.
+        dataset_version: The version of both datasets, so results don't
+            change if they are updated.
+
+    Raises:
+        ValueError: If a country isn't in either dataset.
+    """
+    files = _list_country_zips(dataset_version)
+    unknown = set(countries) - set(files)
+    if unknown:
+        raise ValueError(
+            f"Unknown countries {sorted(unknown)}; choose from {sorted(files)}"
+        )
+    for country, (file_id, zip_name) in files.items():
+        country_dir = output_dir / Path(zip_name).stem
+        if (countries and country not in countries) or country_dir.exists():
+            continue
+        with urlopen(f"{MCRMP_SERVER}/api/access/datafile/{file_id}") as response:
+            zipfile.ZipFile(BytesIO(response.read())).extractall(country_dir)
+
+
+def load_water_index(parts: gpd.GeoSeries) -> xr.Dataset | None:
+    """Load the coastlines water index around an atoll, from every tile
+    covering it, as one raster.
+
+    Args:
+        parts: The atoll's geometries, indexed by part (see :func:`load_atolls`).
 
     Returns:
-        One variable per year, at PIXEL_M, or None if no tile has coastlines.
+        One variable per year, at PIXEL_M, in the UTM zone the grid gives most
+        of the atoll's tiles. None if no tile covering the atoll has coastlines.
     """
+    grid = buffered_grid()
+    assert grid.crs is not None
+    tiles = grid.loc[grid.intersects(parts.to_crs(grid.crs).loc["outline"])]
     itempath = coastlineItemPath(VECTOR_DATASET_ID, VECTOR_VERSION, VECTOR_DATETIME)
     items = []
     for tile in tiles.index:
@@ -189,47 +237,36 @@ def load_water_index(tiles: gpd.GeoDataFrame, area: Geometry) -> xr.Dataset | No
         except Exception as error:
             if not isinstance(error.__cause__, HTTPError):
                 raise
+    # e.g. an atoll outside the grid
     if not items:
         return None
-    return odc.stac.load(
-        items, geopolygon=area, crs=area.crs, resolution=PIXEL_M
-    ).squeeze("time")
+    crs = f"EPSG:{tiles.epsg.mode().iloc[0]}"
+    outline = parts.to_crs(crs).loc["outline"]
+    area = Geometry(outline.buffer(OCEAN_MARGIN_M), crs=crs)
+    return odc.stac.load(items, geopolygon=area, crs=crs, resolution=PIXEL_M).squeeze(
+        "time"
+    )
 
 
-def _set_side_certainty(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    """Set "certainty" from each feature's side, using SIDE_CERTAINTY."""
-    for side, certainty in SIDE_CERTAINTY.items():
-        features.loc[features.side == side, "certainty"] = certainty
-    return features
-
-
-def _atoll_sides(points: gpd.GeoSeries, parts: gpd.GeoSeries) -> np.ndarray | None:
+def label_atoll(
+    points: gpd.GeoSeries, parts: gpd.GeoSeries, water_index: xr.Dataset
+) -> np.ndarray:
     """Which water each point near one atoll faces.
 
     Args:
         points: The points near the atoll.
         parts: The atoll's geometries, indexed by part (see :func:`load_atolls`).
+        water_index: The water index around the atoll, one variable per year,
+            as from :func:`load_water_index`. It must reach OCEAN_MARGIN_M
+            past the atoll's outline.
 
     Returns:
-        The side of each point, or None if there is no water index for the
-        atoll (no tile covering it has coastlines).
+        "lagoon", "ocean" or "ambiguous" for each point.
     """
-    grid = buffered_grid()
-    assert grid.crs is not None
-    tiles = grid.loc[grid.intersects(parts.to_crs(grid.crs).loc["outline"])]
-    # e.g. an atoll outside the grid
-    if tiles.empty:
-        return None
-    # The UTM zone the grid gives most of the atoll's tiles
-    crs = f"EPSG:{tiles.epsg.mode().iloc[0]}"
-    atoll = dict(zip(parts.index, parts.to_crs(crs)))
-    points = points.to_crs(crs)
-    water_index = load_water_index(
-        tiles, Geometry(atoll["outline"].buffer(OCEAN_MARGIN_M), crs=crs)
-    )
-    if water_index is None:
-        return None
     geobox = cast(GeoBox, water_index.odc.geobox)
+    assert geobox.crs is not None
+    atoll = dict(zip(parts.index, parts.to_crs(geobox.crs)))
+    points = points.to_crs(geobox.crs)
     water, lagoon, ocean, gaps = _masks(water_index, atoll, geobox)
 
     starts = _nearest_water(points, water, geobox.affine)
@@ -240,6 +277,35 @@ def _atoll_sides(points: gpd.GeoSeries, parts: gpd.GeoSeries) -> np.ndarray | No
     starts_in_gap = gaps[starts[:, 0], starts[:, 1]]
     sides = _choose_side(lagoon_paths, ocean_paths, starts_in_gap)
     return _fill_ambiguous(points, sides)
+
+
+def _list_country_zips(dataset_version: str) -> dict[str, tuple[int, str]]:
+    """The file id and zip name of each country in both MCRMP datasets, by
+    country name."""
+    # Atolls of Pacific Ocean, and Atolls of France
+    dataset_dois = ["doi:10.23708/OS20O0", "doi:10.23708/LHTEVZ"]
+    zips = {}
+    for doi in dataset_dois:
+        url = (
+            f"{MCRMP_SERVER}/api/datasets/:persistentId/versions/{dataset_version}"
+            f"?persistentId={doi}"
+        )
+        with urlopen(url) as response:
+            files = json.load(response)["data"]["files"]
+        for file in files:
+            name = file["dataFile"]["filename"]
+            if name.endswith(".zip"):
+                # e.g. "Marshall Islands-29.zip" is Marshall Islands, with 29 atolls
+                country = name.removesuffix(".zip").rsplit("-", 1)[0]
+                zips[country] = (file["dataFile"]["id"], name)
+    return zips
+
+
+def _set_side_certainty(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Set "certainty" from each feature's side, using SIDE_CERTAINTY."""
+    for side, certainty in SIDE_CERTAINTY.items():
+        features.loc[features.side == side, "certainty"] = certainty
+    return features
 
 
 def _masks(
