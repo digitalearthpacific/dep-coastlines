@@ -36,7 +36,7 @@ jobs:
       - name: Run pyright
         run: uv run --no-sync pyright
         continue-on-error: true
-      # The tide tests need about 4 GB of tide model files, so they run
-      # locally only
+      # The tide tests need about 4 GB of tide model files, and the aws tests
+      # need AWS credentials, so they run locally only
       - name: Run tests
-        run: uv run --no-sync pytest --ignore=tests/test_tide_utils.py
+        run: uv run --no-sync pytest --ignore=tests/test_tide_utils.py -m "not aws"
