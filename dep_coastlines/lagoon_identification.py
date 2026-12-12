@@ -59,7 +59,7 @@ from dep_coastlines.config import (
     VECTOR_VERSION,
 )
 from dep_coastlines.grid import buffered_grid
-from dep_coastlines.vector import join_regions
+from dep_coastlines.vector import join_regions, set_certainty
 
 MCRMP_SERVER = "https://dataverse.ird.fr"
 """str: The Dataverse server the MCRMP atoll maps are downloaded from."""
@@ -122,7 +122,8 @@ def flag_lagoon_side(
             continue
         sides[group.index] = label_atoll(group.geometry, parts, water_index)
 
-    return _set_side_certainty(cast(gpd.GeoDataFrame, points.assign(side=sides)))
+    points = cast(gpd.GeoDataFrame, points.assign(side=sides))
+    return set_certainty(points, points.side.map(SIDE_CERTAINTY))
 
 
 def flag_lagoon_shorelines(
@@ -152,7 +153,7 @@ def flag_lagoon_shorelines(
         gpd.GeoDataFrame, shorelines.drop(columns="side", errors="ignore")
     )
     flagged = join_regions(shorelines, _side_zones(labelled), "side")
-    return _set_side_certainty(flagged)
+    return set_certainty(flagged, flagged.side.map(SIDE_CERTAINTY))
 
 
 def load_atolls(mcrmp_dir: Path) -> gpd.GeoDataFrame:
@@ -169,7 +170,7 @@ def load_atolls(mcrmp_dir: Path) -> gpd.GeoDataFrame:
     paths = sorted(mcrmp_dir.glob("*/*.shp"))
     if not paths:
         raise FileNotFoundError(
-            f"No MCRMP atolls in {mcrmp_dir}. " "Download them with download_mcrmp."
+            f"No MCRMP atolls in {mcrmp_dir}. Download them with download_mcrmp."
         )
     return gpd.GeoDataFrame(pd.concat(map(_load_atoll, paths), ignore_index=True))
 
@@ -301,13 +302,6 @@ def _list_country_zips(dataset_version: str) -> dict[str, tuple[int, str]]:
     return zips
 
 
-def _set_side_certainty(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    """Set "certainty" from each feature's side, using SIDE_CERTAINTY."""
-    for side, certainty in SIDE_CERTAINTY.items():
-        features.loc[features.side == side, "certainty"] = certainty
-    return features
-
-
 def _masks(
     water_index: xr.Dataset, atoll: dict, geobox: GeoBox
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -409,27 +403,29 @@ def _walk_paths(
         no path, and whether it passes through each of `masks` (a column
         named after each).
     """
-    paths = pd.DataFrame(
-        dict(path_m=np.inf, turn_deg=np.inf, **dict.fromkeys(masks, False)),
-        index=range(len(starts)),
-    )
+    no_path = [np.inf, np.inf, *[False] * len(masks)]
+    columns = ["path_m", "turn_deg", *masks]
     # e.g. an atoll with no lagoon
     if not end.any():
-        return paths
+        return pd.DataFrame([no_path] * len(starts), columns=columns)
     sealed = _seal_corners(water)
     mcp = MCP_Geometric(np.where(sealed, 1.0, np.inf))
     cumulative, _ = mcp.find_costs(np.argwhere(end))
-    for index, start in enumerate(map(tuple, starts)):
+    rows = []
+    for start in map(tuple, starts):
         if not np.isfinite(cumulative[start]):
+            rows.append(no_path)
             continue
         path = np.array(mcp.traceback(start))
-        rows, cols = path.T
-        paths.loc[index] = [
-            cumulative[start] * PIXEL_M,
-            _total_turn(_pull_taut(path, sealed)),
-            *(mask[rows, cols].any() for mask in masks.values()),
-        ]
-    return paths
+        path_rows, path_cols = path.T
+        rows.append(
+            [
+                cumulative[start] * PIXEL_M,
+                _total_turn(_pull_taut(path, sealed)),
+                *(mask[path_rows, path_cols].any() for mask in masks.values()),
+            ]
+        )
+    return pd.DataFrame(rows, columns=columns)
 
 
 def _seal_corners(water: np.ndarray) -> np.ndarray:

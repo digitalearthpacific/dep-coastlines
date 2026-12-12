@@ -50,8 +50,7 @@ writeup is in process.
   known to be wrong (e.g. inland water, lava flows), in
   `data/areas_to_exclude.gpkg`. Shorelines and rates of change points in
   them get the area's reason (e.g. `lava`) as their certainty. Changes take effect
-  for shorelines at the next patch release and for rates of change at the
-  next continental run.
+  at the next continental run.
 
 ### Validation data
 

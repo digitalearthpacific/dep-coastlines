@@ -193,10 +193,14 @@ def test_add_attributes_adds_eez_territory(existing_coastlines, existing_roc_poi
 
 # flag_areas_to_exclude
 @pytest.fixture(scope="module")
-def lava_area() -> gpd.GeoDataFrame:
-    # A real lava flow area on Savai'i, Samoa, from data/areas_to_exclude.gpkg
-    areas = gpd.read_file(Path(__file__).parents[1] / "data" / "areas_to_exclude.gpkg")
-    return areas.loc[areas.reason == "lava"].iloc[[0]]
+def areas_to_exclude() -> gpd.GeoDataFrame:
+    return gpd.read_file(Path(__file__).parents[1] / "data" / "areas_to_exclude.gpkg")
+
+
+@pytest.fixture(scope="module")
+def lava_area(areas_to_exclude) -> gpd.GeoDataFrame:
+    # A real lava flow area on Savai'i, Samoa
+    return areas_to_exclude.loc[areas_to_exclude.reason == "lava"].iloc[[0]]
 
 
 @pytest.fixture(scope="module")
@@ -268,9 +272,8 @@ def test_check_areas_to_exclude_rejects_bad_areas(reasons, offset):
         _check_areas_to_exclude(areas)
 
 
-def test_check_areas_to_exclude_accepts_the_areas_file():
-    areas = gpd.read_file(Path(__file__).parents[1] / "data" / "areas_to_exclude.gpkg")
-    _check_areas_to_exclude(areas)
+def test_check_areas_to_exclude_accepts_the_areas_file(areas_to_exclude):
+    _check_areas_to_exclude(areas_to_exclude)
 
 
 # Cleaner

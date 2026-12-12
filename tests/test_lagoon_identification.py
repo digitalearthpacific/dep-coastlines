@@ -173,17 +173,14 @@ def roc_points(islet_shore_points) -> gpd.GeoDataFrame:
     )
 
 
-def test_flag_lagoon_side_matches_label_atoll(
+def test_flag_lagoon_side_labels_and_sets_certainty(
     islet_water_index, roc_points, atolls, atafu_sides
 ):
+    # One test, since each call labels every Atafu point again
     flagged = flag_lagoon_side(roc_points, atolls)
     assert flagged.index.equals(roc_points.index)
     assert (flagged.side.iloc[:-1].to_numpy() == atafu_sides).all()
     assert pd.isna(flagged.side.iloc[-1])
-
-
-def test_flag_lagoon_side_sets_certainty(islet_water_index, roc_points, atolls):
-    flagged = flag_lagoon_side(roc_points, atolls)
     expected = flagged.side.map(lagoon_identification.SIDE_CERTAINTY)
     assert (flagged.certainty == expected.fillna("good")).all()
 

@@ -310,8 +310,7 @@ def continental_cli(
     download_mcrmp(mcrmp_dir)
     ratesofchange_gdf = flag_lagoon_side(ratesofchange_gdf, load_atolls(mcrmp_dir))
     shorelines_gdf = flag_lagoon_shorelines(shorelines_gdf, ratesofchange_gdf)
-    # After the lagoon flags, so hand-drawn reasons replace them. Shorelines
-    # were flagged per tile too, but the lagoon flags may have replaced that.
+    # After the lagoon flags, so hand-drawn reasons replace them
     ratesofchange_gdf = flag_areas_to_exclude(ratesofchange_gdf)
     shorelines_gdf = flag_areas_to_exclude(shorelines_gdf)
 
@@ -513,12 +512,14 @@ def shapefile_schema(gdf: pd.DataFrame) -> dict[str, str]:
     """The shapefile field types of `gdf`, as from `vector_schema`.
 
     `vector_schema` makes any column it doesn't know a float, which writes
-    text as 0. Text columns added here are written as text.
+    text as 0. Text columns it doesn't know are written as text instead.
     """
-    text_columns = {"eez_territory": "str:3", "side": "str:9"}
     schema = vector_schema(gdf)
+    text_columns = gdf.reset_index().select_dtypes(["object", "string"]).columns
     return schema | {
-        column: kind for column, kind in text_columns.items() if column in schema
+        column: "str"
+        for column in text_columns
+        if column in schema and schema[column].startswith("float")
     }
 
 

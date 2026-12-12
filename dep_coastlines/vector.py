@@ -27,7 +27,7 @@ from dea_tools.spatial import subpixel_contours
 from dep_tools.processors import Processor
 from dep_tools.task import NoOutputError
 from joblib import load
-from pandas import DataFrame
+from pandas import DataFrame, Series
 from shapely import box
 from xarray import DataArray, Dataset
 
@@ -125,9 +125,6 @@ class Cleaner(Processor):
         )
 
         coastlines, roc_points = add_attributes(coastlines, roc_points)
-        # Rates of change points are flagged in continental, after their
-        # certainty is set
-        coastlines = flag_areas_to_exclude(coastlines)
 
         water_index["year"] = water_index.year.astype(str)
         water_index = water_index.to_dataset("year")
@@ -336,9 +333,16 @@ def flag_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         return features
 
     flagged = join_regions(features, areas, "reason")
-    in_area = flagged.reason.notna()
-    flagged.loc[in_area, "certainty"] = flagged.loc[in_area, "reason"]
+    flagged = set_certainty(flagged, flagged.reason)
     return cast(gpd.GeoDataFrame, flagged.drop(columns="reason"))
+
+
+def set_certainty(features: gpd.GeoDataFrame, labels: Series) -> gpd.GeoDataFrame:
+    """Set "certainty" to `labels` wherever they aren't empty, replacing any
+    earlier value. `labels` is matched to `features` by position."""
+    has_label = labels.notna().to_numpy()
+    features.loc[has_label, "certainty"] = labels.to_numpy()[has_label]
+    return features
 
 
 def join_regions(
