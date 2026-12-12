@@ -1,0 +1,469 @@
+"""Identify which rates of change points face an atoll's lagoon and which face
+the ocean.
+
+Lagoon tides lag and aren't accurately represented by the tidal models.
+This does not completely invalidate the data for lagoon-side land but
+it does reduce certainty.
+
+Lagoons, ocean and islets come from the MCRMP atoll maps (Andréfouët et al.
+2023), downloaded with scripts/download_mcrmp.py. Land and water come from the
+coastlines water index of every tile covering an atoll, so each atoll is done
+in one piece. For each point near an atoll:
+
+1. Find its shortest path through water to the lagoon, and to the ocean. Both
+   start SHRINK_M inside their water, so neither starts at the shore.
+2. If one path passes through the other water (e.g. the way to the ocean goes
+   through the lagoon), the point faces the water passed through.
+3. If one path passes through a gap between islets, it has crossed the atoll
+   rim, so the point faces the other water.
+4. Otherwise, the point faces the side whose path turns less. If the turns are
+   within MIN_TURN_DIFFERENCE_DEGREES of each other, the shorter path decides.
+5. Ambiguous points take the side of the points near them, if they agree.
+
+Points and shorelines facing the lagoon, or whose side stays ambiguous, get a
+low certainty (see SIDE_CERTAINTY).
+"""
+
+import warnings
+from pathlib import Path
+from typing import cast
+from urllib.error import HTTPError
+
+import geopandas as gpd
+import numpy as np
+import odc.stac
+import pandas as pd
+import shapely
+import xarray as xr
+from odc.geo.geobox import GeoBox
+from odc.geo.geom import Geometry
+from pystac import Item
+from rasterio.features import rasterize
+from rasterio.transform import rowcol
+from scipy.ndimage import binary_closing, distance_transform_edt
+from skimage.draw import line
+from skimage.graph import MCP_Geometric
+from skimage.morphology import disk
+
+from dep_coastlines.common import coastlineItemPath
+from dep_coastlines.config import (
+    HTTPS_PREFIX,
+    OUTPUT_CRS,
+    VECTOR_DATASET_ID,
+    VECTOR_DATETIME,
+    VECTOR_VERSION,
+)
+from dep_coastlines.grid import buffered_grid
+from dep_coastlines.vector import join_regions
+
+SIDE_CERTAINTY = {"lagoon": "lagoon side", "ambiguous": "unclear side"}
+"""dict: The certainty given to features by their side. Features whose side
+is unclear are as uncertain as lagoon ones."""
+
+PIXEL_M = 30
+"""int: The size of a water index pixel, in metres."""
+NEAR_ATOLL_M = 200
+"""int: Points further than this from every atoll (e.g. on high islands) are
+not labelled."""
+OCEAN_MARGIN_M = 1000
+"""int: How far past an atoll's outline its water index is loaded, so the
+ocean has room to start SHRINK_M from the outline."""
+SHRINK_M = 200
+"""int: How far inside the lagoon and ocean the paths end."""
+MAX_GAP_M = 500
+"""int: Gaps between islets up to this wide are part of the atoll rim."""
+MIN_TURN_DIFFERENCE_DEGREES = 30
+"""int: Paths whose turns differ by less than this are too close to call."""
+FILL_M = 75
+"""int: Ambiguous points take the side of the points this near them, if they
+agree. Points are about 30 m apart along a shoreline."""
+SHORELINE_ZONE_M = 300
+"""int: Shorelines further than this from every labelled point are not
+labelled."""
+
+
+def flag_lagoon_side(
+    points: gpd.GeoDataFrame, atolls: gpd.GeoDataFrame
+) -> gpd.GeoDataFrame:
+    """Label which water each point near an atoll faces.
+
+    Args:
+        points: Rates of change points, with a CRS.
+        atolls: The atoll parts, from :func:`load_atolls`.
+
+    Returns:
+        The points with a "side" column ("lagoon", "ocean" or "ambiguous", and
+        empty away from atolls), and "certainty" set from SIDE_CERTAINTY,
+        which replaces any earlier value.
+    """
+    outlines = atolls.loc[atolls.part == "outline", ["atoll", "geometry"]]
+    # By position, since the index (uid) can have repeats
+    positions = gpd.GeoDataFrame(geometry=points.geometry.reset_index(drop=True))
+    near = positions.sjoin_nearest(
+        outlines.to_crs(points.crs), max_distance=NEAR_ATOLL_M
+    )
+    # Points equally near two atolls go with one
+    near = near.loc[~near.index.duplicated()]
+
+    sides = np.full(len(points), None, dtype=object)
+    for atoll, group in near.groupby("atoll"):
+        parts = atolls.loc[atolls.atoll == atoll].set_index("part").geometry
+        atoll_sides = _atoll_sides(group.geometry, parts)
+        if atoll_sides is None:
+            warnings.warn(f"No water index for {atoll}; its points are not labelled")
+            continue
+        sides[group.index] = atoll_sides
+
+    return _set_side_certainty(cast(gpd.GeoDataFrame, points.assign(side=sides)))
+
+
+def flag_lagoon_shorelines(
+    shorelines: gpd.GeoDataFrame, points: gpd.GeoDataFrame
+) -> gpd.GeoDataFrame:
+    """Give shorelines the side of their nearest labelled point.
+
+    Lines are split where the side of the nearest point changes, e.g. where a
+    shoreline turns from the ocean into a channel between islets.
+
+    Args:
+        shorelines: Annual shorelines, with a named index (e.g. "year"),
+            which is kept.
+        points: Rates of change points from :func:`flag_lagoon_side`, in the
+            same CRS.
+
+    Returns:
+        The shorelines with a "side" column (empty further than
+        SHORELINE_ZONE_M from every labelled point), and "certainty" set from
+        SIDE_CERTAINTY.
+    """
+    labelled = points.loc[points.side.notna()]
+    if labelled.empty:
+        return shorelines
+    # e.g. shorelines read back by a --skip-merge rerun
+    shorelines = cast(
+        gpd.GeoDataFrame, shorelines.drop(columns="side", errors="ignore")
+    )
+    flagged = join_regions(shorelines, _side_zones(labelled), "side")
+    return _set_side_certainty(flagged)
+
+
+def load_atolls(mcrmp_dir: Path) -> gpd.GeoDataFrame:
+    """Load the outline, lagoon, forereef and islets of every MCRMP atoll.
+
+    Args:
+        mcrmp_dir: The folder scripts/download_mcrmp.py unpacked MCRMP into,
+            with one folder per country and one shapefile per atoll.
+
+    Returns:
+        One row per part of each atoll, with columns "atoll" (as
+        "<country folder>/<file name>"), "part" and geometry, in OUTPUT_CRS.
+    """
+    paths = sorted(mcrmp_dir.glob("*/*.shp"))
+    if not paths:
+        raise FileNotFoundError(
+            f"No MCRMP atolls in {mcrmp_dir}. "
+            "Download them with scripts/download_mcrmp.py."
+        )
+    return gpd.GeoDataFrame(pd.concat(map(_load_atoll, paths), ignore_index=True))
+
+
+def load_water_index(tiles: gpd.GeoDataFrame, area: Geometry) -> xr.Dataset | None:
+    """Load the coastlines water index of `tiles` over `area`, as one raster.
+
+    Args:
+        tiles: Cells of the analysis grid, indexed by (column, row). Tiles
+            without coastlines are skipped.
+        area: The area to load, in the CRS to load it in.
+
+    Returns:
+        One variable per year, at PIXEL_M, or None if no tile has coastlines.
+    """
+    itempath = coastlineItemPath(VECTOR_DATASET_ID, VECTOR_VERSION, VECTOR_DATETIME)
+    items = []
+    for tile in tiles.index:
+        try:
+            items.append(Item.from_file(f"{HTTPS_PREFIX}/{itempath.stac_path(tile)}"))
+        # pystac wraps the HTTP error of a missing file in a plain Exception.
+        # Anything else (e.g. a timeout) is raised, so no atoll is skipped
+        # by accident.
+        except Exception as error:
+            if not isinstance(error.__cause__, HTTPError):
+                raise
+    if not items:
+        return None
+    return odc.stac.load(
+        items, geopolygon=area, crs=area.crs, resolution=PIXEL_M
+    ).squeeze("time")
+
+
+def _set_side_certainty(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Set "certainty" from each feature's side, using SIDE_CERTAINTY."""
+    for side, certainty in SIDE_CERTAINTY.items():
+        features.loc[features.side == side, "certainty"] = certainty
+    return features
+
+
+def _atoll_sides(points: gpd.GeoSeries, parts: gpd.GeoSeries) -> np.ndarray | None:
+    """Which water each point near one atoll faces.
+
+    Args:
+        points: The points near the atoll.
+        parts: The atoll's geometries, indexed by part (see :func:`load_atolls`).
+
+    Returns:
+        The side of each point, or None if there is no water index for the
+        atoll (no tile covering it has coastlines).
+    """
+    grid = buffered_grid()
+    assert grid.crs is not None
+    tiles = grid.loc[grid.intersects(parts.to_crs(grid.crs).loc["outline"])]
+    # e.g. an atoll outside the grid
+    if tiles.empty:
+        return None
+    # The UTM zone the grid gives most of the atoll's tiles
+    crs = f"EPSG:{tiles.epsg.mode().iloc[0]}"
+    atoll = dict(zip(parts.index, parts.to_crs(crs)))
+    points = points.to_crs(crs)
+    water_index = load_water_index(
+        tiles, Geometry(atoll["outline"].buffer(OCEAN_MARGIN_M), crs=crs)
+    )
+    if water_index is None:
+        return None
+    geobox = cast(GeoBox, water_index.odc.geobox)
+    water, lagoon, ocean, gaps = _masks(water_index, atoll, geobox)
+
+    starts = _nearest_water(points, water, geobox.affine)
+    lagoon_paths, ocean_paths = (
+        _walk_paths(water, _shrink(end), starts, crosses_other=other, through_gap=gaps)
+        for end, other in [(lagoon, ocean), (ocean, lagoon)]
+    )
+    starts_in_gap = gaps[starts[:, 0], starts[:, 1]]
+    sides = _choose_side(lagoon_paths, ocean_paths, starts_in_gap)
+    return _fill_ambiguous(points, sides)
+
+
+def _masks(
+    water_index: xr.Dataset, atoll: dict, geobox: GeoBox
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """The water, lagoon, ocean and gaps between islets, on the water index's
+    pixels.
+
+    The ocean is outside the atoll's outline plus its forereef.
+    """
+
+    def burn(part: str) -> np.ndarray:
+        if atoll[part].is_empty:
+            return np.zeros(geobox.shape, dtype=bool)
+        burned = rasterize([atoll[part]], geobox.shape, transform=geobox.affine)
+        return np.asarray(burned == 1)
+
+    # Land is where the median over all years is land, like the consensus
+    # land in Cleaner. Pixels missing in every year are open water.
+    median = water_index.to_dataarray().median("variable")
+    water = ~(median < 0).to_numpy()
+    lagoon = water & burn("lagoon")
+    ocean = water & (~burn("outline") | burn("forereef"))
+    gaps = water & _rim_gaps(burn("islets"))
+    return water, lagoon, ocean, gaps
+
+
+def _load_atoll(path: Path) -> gpd.GeoDataFrame:
+    """The parts of the atoll in one MCRMP shapefile, one row each."""
+    polygons = gpd.read_file(path).to_crs(OUTPUT_CRS)
+    polygons["geometry"] = polygons.make_valid()
+    level_3, level_4 = polygons.L3_ATTRIB_, polygons.L4_ATTRIB_
+    # Lines left by make_valid have no exterior ring, so union_all skips them
+    reefs = shapely.get_exterior_ring(shapely.get_parts(polygons.union_all()))
+    parts = dict(
+        # Each reef with its holes filled; some files hold several reefs
+        outline=shapely.union_all(shapely.polygons(reefs)),
+        # Basins enclosed by the rim (e.g. south Mili) are lagoon too
+        lagoon=polygons.loc[
+            (level_3 == "Atoll lagoon") | (level_4 == "enclosed lagoon or basin")
+        ].union_all(),
+        # The outer reef slope, so the ocean starts about as near shore as the lagoon
+        forereef=polygons.loc[level_4 == "forereef"].union_all(),
+        islets=polygons.loc[level_3 == "Atoll rim land"].union_all(),
+    )
+    return gpd.GeoDataFrame(
+        dict(atoll=f"{path.parent.name}/{path.stem}", part=list(parts)),
+        geometry=list(parts.values()),
+        crs=OUTPUT_CRS,
+    )
+
+
+def _side_zones(points: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """The area nearest each point, up to SHORELINE_ZONE_M away, merged by side."""
+    # Points in the same place would share a cell
+    points = points.loc[~points.geometry.duplicated()]
+    locations = points.geometry.to_numpy()
+    cells = shapely.get_parts(
+        shapely.voronoi_polygons(shapely.MultiPoint(locations), ordered=True)
+    )
+    zones = gpd.GeoDataFrame(
+        dict(side=points.side.to_numpy()),
+        geometry=shapely.intersection(
+            cells, shapely.buffer(locations, SHORELINE_ZONE_M)
+        ),
+        crs=points.crs,
+    )
+    return zones.dissolve("side", as_index=False)
+
+
+def _rim_gaps(islets: np.ndarray) -> np.ndarray:
+    """The gaps up to MAX_GAP_M wide between islets."""
+    radius = round(MAX_GAP_M / 2 / PIXEL_M)
+    return binary_closing(islets, structure=disk(radius)) & ~islets
+
+
+def _nearest_water(points: gpd.GeoSeries, water: np.ndarray, transform) -> np.ndarray:
+    """The (row, column) of the water pixel nearest each point."""
+    rows, cols = rowcol(transform, points.x, points.y)
+    # distance_transform_edt's return type depends on its arguments
+    _, (water_rows, water_cols) = cast(
+        tuple[np.ndarray, np.ndarray],
+        distance_transform_edt(~water, return_indices=True),
+    )
+    return np.column_stack([water_rows[rows, cols], water_cols[rows, cols]])
+
+
+def _shrink(water: np.ndarray) -> np.ndarray:
+    """The water more than SHRINK_M from its edge."""
+    return cast(np.ndarray, distance_transform_edt(water)) * PIXEL_M > SHRINK_M
+
+
+def _walk_paths(
+    water: np.ndarray, end: np.ndarray, starts: np.ndarray, **masks: np.ndarray
+) -> pd.DataFrame:
+    """Find each start's shortest path through water to `end`.
+
+    Returns:
+        One row per start: the path's length in metres ("path_m") and the
+        total of its turns in degrees ("turn_deg"), both infinite if there is
+        no path, and whether it passes through each of `masks` (a column
+        named after each).
+    """
+    paths = pd.DataFrame(
+        dict(path_m=np.inf, turn_deg=np.inf, **dict.fromkeys(masks, False)),
+        index=range(len(starts)),
+    )
+    # e.g. an atoll with no lagoon
+    if not end.any():
+        return paths
+    sealed = _seal_corners(water)
+    mcp = MCP_Geometric(np.where(sealed, 1.0, np.inf))
+    cumulative, _ = mcp.find_costs(np.argwhere(end))
+    for index, start in enumerate(map(tuple, starts)):
+        if not np.isfinite(cumulative[start]):
+            continue
+        path = np.array(mcp.traceback(start))
+        rows, cols = path.T
+        paths.loc[index] = [
+            cumulative[start] * PIXEL_M,
+            _total_turn(_pull_taut(path, sealed)),
+            *(mask[rows, cols].any() for mask in masks.values()),
+        ]
+    return paths
+
+
+def _seal_corners(water: np.ndarray) -> np.ndarray:
+    """Water, with gaps between land pixels that touch only at a corner filled.
+
+    Otherwise a diagonal step could slip between them. Allowing only
+    up/down/left/right steps would also stop this, but then paths go in L
+    shapes, which look like turns.
+    """
+    land = ~water
+    top_left, top_right = land[:-1, :-1], land[:-1, 1:]
+    bottom_left, bottom_right = land[1:, :-1], land[1:, 1:]
+    sealed = land.copy()
+    # Land on one diagonal of a 2x2 block and water on the other: fill one
+    sealed[:-1, 1:] |= top_left & bottom_right & ~top_right & ~bottom_left
+    sealed[:-1, :-1] |= top_right & bottom_left & ~top_left & ~bottom_right
+    return ~sealed
+
+
+def _pull_taut(path: np.ndarray, water: np.ndarray) -> np.ndarray:
+    """The corners of a path pulled taut like a string, so it bends only where
+    land is in the way. Paths on a pixel grid otherwise bend even over open
+    water.
+
+    From each corner, the next is the furthest point along the path that can
+    be seen in a straight line over water.
+    """
+    corners = [0]
+    while corners[-1] < len(path) - 1:
+        here = corners[-1]
+        # Binary search for the furthest point in sight
+        low, high = here + 1, len(path) - 1
+        while low < high:
+            middle = (low + high + 1) // 2
+            if _in_sight(path[here], path[middle], water):
+                low = middle
+            else:
+                high = middle - 1
+        corners.append(low)
+    return path[corners].astype(float)
+
+
+def _in_sight(start: np.ndarray, end: np.ndarray, water: np.ndarray) -> bool:
+    """Whether the straight line between two pixels crosses only water."""
+    rows, cols = line(*start, *end)
+    return bool(water[rows, cols].all())
+
+
+def _total_turn(corners: np.ndarray) -> float:
+    """The total of the turns at a path's corners, in degrees."""
+    if len(corners) < 3:
+        return 0.0
+    headings = np.arctan2(*np.diff(corners, axis=0).T)
+    # Wrap each change of heading into -180 to 180 degrees
+    turns = (np.diff(headings) + np.pi) % (2 * np.pi) - np.pi
+    return float(np.degrees(np.abs(turns).sum()))
+
+
+def _choose_side(
+    lagoon: pd.DataFrame, ocean: pd.DataFrame, starts_in_gap: np.ndarray
+) -> np.ndarray:
+    """Choose each point's side from its paths to the lagoon and the ocean.
+
+    The rules are tried in order; see the module description. A side with no
+    path never wins, since its length and turn are infinite.
+    """
+    crossing = lagoon.crosses_other != ocean.crosses_other
+    # A point on a gap's shore doesn't cross the rim by going through the gap
+    rim = (lagoon.through_gap != ocean.through_gap) & ~starts_in_gap
+    # NaN where neither side has a path
+    difference = ocean.turn_deg - lagoon.turn_deg
+    return np.select(
+        [
+            # e.g. the way to the ocean goes through the lagoon
+            crossing & ocean.crosses_other,
+            crossing & lagoon.crosses_other,
+            # e.g. the way to the ocean goes between islets
+            rim & ocean.through_gap,
+            rim & lagoon.through_gap,
+            difference > MIN_TURN_DIFFERENCE_DEGREES,
+            difference < -MIN_TURN_DIFFERENCE_DEGREES,
+            lagoon.path_m < ocean.path_m,
+            ocean.path_m < lagoon.path_m,
+        ],
+        ["lagoon", "ocean"] * 4,
+        default="ambiguous",
+    )
+
+
+def _fill_ambiguous(points: gpd.GeoSeries, sides: np.ndarray) -> np.ndarray:
+    """Give ambiguous points the side of the labelled points within FILL_M,
+    if there are at least two and they all have the same side."""
+    ambiguous = np.flatnonzero(sides == "ambiguous")
+    which, near = points.sindex.query(
+        points.iloc[ambiguous], predicate="dwithin", distance=FILL_M
+    )
+    near_sides = pd.Series(sides[near], index=ambiguous[which])
+    labelled = near_sides.loc[near_sides != "ambiguous"]
+    found = labelled.groupby(level=0).agg(["nunique", "size", "first"])
+    agreed = found.loc[(found["nunique"] == 1) & (found["size"] >= 2)]
+    sides = sides.copy()
+    sides[agreed.index] = agreed["first"]
+    return sides

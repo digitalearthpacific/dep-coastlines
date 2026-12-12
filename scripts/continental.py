@@ -458,7 +458,7 @@ def continental_cli(
         OUTPUT_SHPS,
         layer=f"coastlines_{continental_version}_rates_of_change",
         schema={
-            "properties": vector_schema(ratesofchange_shp),
+            "properties": shapefile_schema(ratesofchange_shp),
             "geometry": "Point",
         },
         engine="fiona",
@@ -471,7 +471,7 @@ def continental_cli(
         OUTPUT_SHPS,
         layer=f"coastlines_{continental_version}_shorelines_annual",
         schema={
-            "properties": vector_schema(shorelines_gdf),
+            "properties": shapefile_schema(shorelines_gdf),
             "geometry": ["MultiLineString", "LineString"],
         },
         engine="fiona",
@@ -505,6 +505,19 @@ def continental_cli(
         build_tiles(OUTPUT_GPKG, OUTPUT_TILES)
 
     upload_dir(output_dir, continental_version)
+
+
+def shapefile_schema(gdf: pd.DataFrame) -> dict[str, str]:
+    """The shapefile field types of `gdf`, as from `vector_schema`.
+
+    `vector_schema` makes any column it doesn't know a float, which writes
+    text as 0. Text columns added here are written as text.
+    """
+    text_columns = {"eez_territory": "str:3", "side": "str:9"}
+    schema = vector_schema(gdf)
+    return schema | {
+        column: kind for column, kind in text_columns.items() if column in schema
+    }
 
 
 def write_continental_source_items(

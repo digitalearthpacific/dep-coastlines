@@ -395,9 +395,9 @@ def _osm_land_additions() -> gpd.GeoDataFrame:
     """Load land that GADM is missing from the Overture Maps copy of OSM land.
 
     GADM leaves out some small islands (for example southern Jaluit Atoll,
-    Kili Island and western Mili Atoll in the Marshall Islands, see issue #58). Without them, those
-    areas fall outside the processing grid and are never mapped. To add
-    another area, append it to `areas`.
+    Kili Island and western Mili Atoll in the Marshall Islands, see issue
+    #58). Without them, those areas fall outside the processing grid and are
+    never mapped. To add another area, append it to `areas`.
 
     The Overture release is pinned in `config.OVERTURE_RELEASE` so a rebuild
     gives the same land each time. Overture only keeps recent releases, so a
