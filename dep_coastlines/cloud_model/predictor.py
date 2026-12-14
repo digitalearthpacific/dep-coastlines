@@ -7,14 +7,9 @@ from dep_coastlines.cloud_model import SavedModel
 class ModelPredictor:
     def __init__(self, model: SavedModel):
         self.model = model
-        self.codes = self.model.codes.groupby(self.model.response_column).first()
-
-    def code_for_name(self, name):
-        return (
-            self.model.codes.reset_index()
-            .set_index("code")
-            .loc[name, self.model.response_column]
-        )
+        self.cloud_code = model.codes.set_index("code").loc[
+            "cloud", model.response_column
+        ]
 
     def calculate_mask(self, input):
         masks = []
@@ -45,4 +40,4 @@ class ModelPredictor:
     def _remove_clouds(self, ds):
         """Set pixels the model classes as cloud to NaN."""
         mask = self.calculate_mask(ds)
-        return ds.where(mask.Predictions != self.code_for_name("cloud"))
+        return ds.where(mask.Predictions != self.cloud_code)

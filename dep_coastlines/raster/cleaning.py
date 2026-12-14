@@ -1,19 +1,23 @@
 from pathlib import Path
-from typing import cast, overload
+from typing import overload
 
 import geopandas as gpd
 import numpy as np
 import rioxarray as rx
 import xarray as xr
-import xrspatial as xs
 from geocube.api.core import make_geocube
 from numpy import isfinite
 from odc.algo import mask_cleanup
 from rasterio.warp import transform_bounds
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import (
+    binary_dilation,
+    gaussian_filter,
+    generate_binary_structure,
+    label,
+)
 from shapely.geometry import box
-from skimage.measure import label
-from xarray import DataArray, Dataset, apply_ufunc
+from skimage.morphology import disk
+from xarray import DataArray, Dataset
 
 from dep_coastlines.grid import aoi_raster
 
@@ -27,28 +31,22 @@ def prepare_water_index(water_index: DataArray) -> DataArray:
     Returns:
         The smoothed water index, null where the input was not finite.
     """
-    smoothed = (
-        water_index.where(isfinite(water_index))
-        .groupby("year")
-        .map(smooth_gaussian)
-        # The CRS is lost in the groupby
-        .rio.write_crs(water_index.rio.crs)
-    )
-    # rioxarray annotates write_crs as returning either type
-    return cast(DataArray, smoothed)
+    # The smoothing only works across x and y, so all years go at once
+    return smooth_gaussian(water_index.where(isfinite(water_index)))
 
 
-def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
+def mask_to_coastal_zone(water_index: DataArray, medians: Dataset) -> DataArray:
     """Mask the water index to land and the ocean next to it, for each year.
 
     Removes areas mistaken for land (often unmasked clouds) that aren't
     connected to known land, ocean far from land, and inland water.
 
     Args:
-        water_index: The water index for each year, with dims x, y & year.
-            Negative values are land.
-        mosaics: The mosaics `water_index` came from, with the variables
-            `ndwi`, `mndwi` and `nirwi`.
+        water_index: The water index for each year, with dims x, y & year
+            and a CRS. Negative values are land.
+        medians: The median over all years of each water index, with the
+            variables `ndwi`, `mndwi` and `nirwi`, null where there's no
+            data. See :func:`water_index_medians`.
 
     Returns:
         `water_index`, null outside the coastal zone.
@@ -56,7 +54,7 @@ def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
     # Since we are operating using a buffer around the gadm boundary (see grid.py),
     # there are a lot of inland areas which we need to make sure are coded as land.
     # This is most important when we are detecting inland water below.
-    gadm_land = load_gadm_land(mosaics)
+    gadm_land = load_gadm_land(water_index)
 
     # places missed likely because they only appeared in portions
     # of the time period (like e.g. volcanos).
@@ -66,8 +64,6 @@ def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
     # mismapped (include too much land) is not included.
     core_land = mask_cleanup(gadm_land, mask_filters=[("erosion", 60)]) | land_additions
 
-    # The median of each water index over all years, null where there's no data
-    medians = mosaics[["ndwi", "mndwi", "nirwi"]].median(dim="year", skipna=True)
     consensus_land = find_consensus_land(medians)
     consensus_water = find_consensus_water(medians)
 
@@ -103,6 +99,19 @@ def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
     return water_index.where(~annual_inland_water)
 
 
+def water_index_medians(mosaics: Dataset) -> Dataset:
+    """Find the median of each water index over all years.
+
+    Args:
+        mosaics: Mosaics with the variables `ndwi`, `mndwi` and `nirwi` and
+            a `year` dimension.
+
+    Returns:
+        The medians, null where there's no data in any year.
+    """
+    return mosaics[["ndwi", "mndwi", "nirwi"]].median(dim="year", skipna=True)
+
+
 def find_consensus_land(medians: Dataset) -> DataArray:
     """Find land that all water indices agree on across years.
 
@@ -134,8 +143,7 @@ def define_analysis_zone(
     core_land: DataArray,
     water_index: DataArray,
     number_of_expansions: int = 64,
-    return_max_cap: bool = False,
-) -> DataArray | tuple[DataArray, DataArray]:
+) -> DataArray:
     """Define the analysis zone for coastline extraction.
 
     Common water indices applied to Landsat data are sensitive to noise at
@@ -153,35 +161,40 @@ def define_analysis_zone(
         water_index: The water index used to determine whether a pixel is land or
             water. As is convention, negative values indicate land, positive water.
         number_of_expansions: The number of dilations to perform when extending land
-            areas.
-        return_max_cap: Depending on the number of expansions and how conservatively
-            defined core land is, the mask may not expand into water in all places.
-            This returns areas which would continue to expand if expansion continued.
+            areas. Must be at least 2.
     Returns:
-        An analysis mask.
-
+        An analysis mask, with the dims of `water_index` (x & y last).
     """
-    # Only expand where there's an edge that's land. Do it multiple times
-    # to fill between larger areas.
+    land = (water_index < 0).transpose(..., "y", "x")
+    zone = core_land.broadcast_like(land).transpose(*land.dims).values
     # Each dilation uses a radius of 2 pixels, since a radius of 1 does not
-    # reach diagonal neighbours and leaves corners unfilled.
-    analysis_zone = core_land.copy()
+    # reach diagonal neighbours and leaves corners unfilled. disk(2) matches
+    # odc's mask_cleanup ("dilation", 2).
+    footprint = _for_each_year(disk(2).astype(bool), land.ndim)
 
-    def expand_once(analysis_zone):
-        return analysis_zone | mask_cleanup(
-            water_index.where(analysis_zone) < 0,
-            mask_filters=[("dilation", 2)],
-        )
+    # Only expand from land in the zone, multiple times to fill between larger
+    # areas. Each expansion adds the land it reaches, so all but the last can
+    # run as repeated dilations limited to land. The last adds water too.
+    reached_land = binary_dilation(
+        zone & land.values,
+        footprint,
+        iterations=number_of_expansions - 1,
+        mask=land.values,
+    )
+    zone = zone | binary_dilation(reached_land, footprint)
+    return land.copy(data=zone)
 
-    for _ in range(number_of_expansions):
-        analysis_zone = expand_once(analysis_zone)
 
-    if return_max_cap:
-        last_expansion = expand_once(analysis_zone)
-        max_cap = last_expansion & ~analysis_zone
-        return analysis_zone, max_cap
+def _for_each_year(footprint: np.ndarray, ndim: int) -> np.ndarray:
+    """Add leading axes to a (y, x) footprint so it works on each year separately.
 
-    return analysis_zone
+    The leading axes have size 3 (scipy's label needs it) and are empty
+    except for the middle, so nothing connects across years.
+    """
+    leading_axes = ndim - footprint.ndim
+    output = np.zeros((3,) * leading_axes + footprint.shape, dtype=footprint.dtype)
+    output[(1,) * leading_axes] = footprint
+    return output
 
 
 def smooth_gaussian(da: DataArray, sigma: float = 0.799) -> DataArray:
@@ -196,12 +209,14 @@ def smooth_gaussian(da: DataArray, sigma: float = 0.799) -> DataArray:
     Edge pixels (those without a full 3x3 window) will be set to NaN.
 
     Args:
-        da: A 2-d DataArray with dimensions `"x"` & `"y"`.
+        da: A DataArray with dimensions `"x"` & `"y"`. Any other dimensions,
+            such as year, are smoothed separately.
         sigma: Value for the sigma parameter as passed to
             :py:func:`scipy.ndimage.gaussian_filter`.
 
     Returns:
-        The input DataArray with the smoothing applied.
+        The input DataArray with the smoothing applied, as float32 if the
+        input is float32.
     """
 
     def kernel(sigma: float):
@@ -224,7 +239,10 @@ def smooth_gaussian(da: DataArray, sigma: float = 0.799) -> DataArray:
         .construct(x="xw", y="yw")
         .dot(weights)
     )
-    return (total / divisor).where(~da.isnull())
+    # The float64 kernel would make float32 input float64, doubling its memory.
+    # Rounding back changes values by about 1 part in 17 million.
+    output_dtype = np.result_type(da.dtype, np.float32)
+    return (total / divisor).where(~da.isnull()).astype(output_dtype)
 
 
 def remove_disconnected_land(
@@ -232,10 +250,10 @@ def remove_disconnected_land(
 ) -> DataArray:
     """Remove pixels from `candidate_land` that are not connected to `certain_land`.
 
-    The implementation is to first identify unique land regions and use them as zones,
-    calculating the maximum value of certain_land (i.e. 1 or 0) within each. Regions
-    with a max of 1 are kept. Though written for land, it works for any
-    boolean areas, such as ocean.
+    The implementation is to label the regions of candidate land (4-connected,
+    separately for each year), then keep regions that contain any certain
+    land. Though written for land, it works for any boolean areas, such as
+    ocean.
 
     This is similar to but more restrictive than :func:`coastlines.vector.temporal_masking`.
 
@@ -246,25 +264,25 @@ def remove_disconnected_land(
             we think could be land, if it is connected to known land areas.
 
     Returns:
-        `candidate_land` with any pixels not connected to `certain_land` removed.
+        `candidate_land` with any pixels not connected to `certain_land`
+        removed, with x & y as the last dims.
     """
+    candidate = candidate_land.transpose(..., "y", "x")
+    certain = certain_land.broadcast_like(candidate).transpose(*candidate.dims)
 
-    if "year" in candidate_land.dims and candidate_land.year.size > 1:
-        return candidate_land.groupby("year").map(
-            lambda candidate_year: remove_disconnected_land(
-                certain_land, candidate_year.squeeze(drop=True)
-            )
+    # Label regions, with no connections between years
+    structure = _for_each_year(generate_binary_structure(2, 1), candidate.ndim)
+    zones, zone_count = label(candidate.values, structure)
+
+    # Keep regions holding any certain land. Zone 0 is the background.
+    connected = (
+        np.bincount(
+            zones.ravel(), weights=certain.values.ravel(), minlength=zone_count + 1
         )
-
-    zones = apply_ufunc(
-        label, candidate_land, None, 0, dask="parallelized", kwargs=dict(connectivity=1)
+        > 0
     )
-
-    connected_or_not = xs.zonal_stats(
-        zones, certain_land.astype("int8"), stats_funcs=["max"]
-    )
-    connected_zones = connected_or_not["zone"][connected_or_not["max"] == 1]
-    return candidate_land.where(zones.isin(connected_zones)) == 1
+    connected[0] = False
+    return candidate.copy(data=connected[zones])
 
 
 def map_inland_water(
@@ -335,19 +353,17 @@ def fill_with_nearby_dates(xarr: DataArray | Dataset) -> DataArray | Dataset:
         is a :class:`DataArray` object, the same is returned.
     """
 
-    def fill(da: DataArray) -> DataArray:
-        output = da.to_dataset("year")
-        for year in da.year.values:
-            # The earlier year goes first so it wins when both have data.
-            # Values come from the unfilled input, so they move one year at most.
-            for nearby_year in (str(int(year) - 1), str(int(year) + 1)):
-                if nearby_year in da.year.values:
-                    output[year] = output[year].fillna(
-                        da.sel(year=nearby_year, drop=True)
-                    )
-        return output.to_array(dim="year")
+    years = xarr.year.values
 
-    return xarr.map(fill) if isinstance(xarr, Dataset) else fill(xarr)
+    def nearby(offset: int):
+        """The input for the year `offset` away, null where it's missing."""
+        nearby_years = [str(int(year) + offset) for year in years]
+        return xarr.reindex(year=nearby_years).assign_coords(year=years)
+
+    # The earlier year goes first so it wins when both have data. Values come
+    # from the unfilled input, so they move one year at most. Year goes first
+    # as it did before.
+    return xarr.fillna(nearby(-1)).fillna(nearby(1)).transpose("year", ...)
 
 
 def load_gadm_land(ds: Dataset | DataArray) -> DataArray:

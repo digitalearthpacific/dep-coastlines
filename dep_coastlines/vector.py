@@ -42,6 +42,7 @@ from dep_coastlines.raster.cleaning import (
     fill_with_nearby_dates,
     mask_to_coastal_zone,
     prepare_water_index,
+    water_index_medians,
 )
 
 
@@ -99,20 +100,23 @@ class Cleaner(Processor):
 
         # Remove variables we no longer need and load data into memory.
         variation_var = self.water_index_name + "_mad"
-        variables_to_keep = set(
-            [
-                self.water_index_name,
-                variation_var,
-                "count",
-                "ndwi",
-                "mndwi",
-                "nirwi",
-            ]
-        )
+        variables_to_keep = [
+            self.water_index_name,
+            variation_var,
+            "count",
+            "ndwi",
+            "mndwi",
+            "nirwi",
+        ]
         output = output[variables_to_keep].compute()
 
+        # Only the medians of the other water indices are used, so drop them
+        # to free memory for the steps below
+        medians = water_index_medians(output)
+        output = output.drop_vars(list(medians.data_vars))
+
         water_index = prepare_water_index(output[self.water_index_name])
-        water_index = mask_to_coastal_zone(water_index, output)
+        water_index = mask_to_coastal_zone(water_index, medians)
 
         coastlines = extract_coastlines(
             water_index, output.rename({variation_var: "stdev"})
