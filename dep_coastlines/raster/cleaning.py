@@ -92,14 +92,7 @@ def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
     water_index = water_index.where(analysis_zone)
 
     # Now remove inland water, defined as places not connected to the ocean.
-
-    # First, define consensus ocean as the inverse of a liberal definition of land.
-    # We use gadm as it doesn't generally include inland water bodies,
-    # (though sometimes it includes rivers (PNG & Fiji) as they are connected
-    # to the ocean, and will be handled during certainty masking)
-    # We also include consensus land, which may include areas not in gadm.
-    consensus_ocean = ~(consensus_land | gadm_land)
-    annual_inland_water = map_inland_water(consensus_ocean, water_index)
+    annual_inland_water = map_inland_water(consensus_land, gadm_land, water_index)
     return water_index.where(~annual_inland_water)
 
 
@@ -259,12 +252,15 @@ def remove_disconnected_land(
     return candidate_land.where(zones.isin(connected_zones)) == 1
 
 
-def map_inland_water(consensus_ocean: DataArray, water_index: DataArray) -> DataArray:
+def map_inland_water(
+    consensus_land: DataArray, gadm_land: DataArray, water_index: DataArray
+) -> DataArray:
     """Map inland water bodies based on their lack of connection to ocean.
 
     Args:
-        consensus_ocean: A boolean DataArray indicating areas that are definitely
-            ocean all the time.
+        consensus_land: A boolean DataArray of land in every year. It includes
+            GADM land eroded inward.
+        gadm_land: A boolean DataArray of GADM land, not eroded.
         water_index: The continuous water index for each year, where positive
             values indicate water and negative indicate land. Has dims x, y &
             year.
@@ -274,10 +270,17 @@ def map_inland_water(consensus_ocean: DataArray, water_index: DataArray) -> Data
         water for each year.
     """
     # First create an annual water map. It is places where the water index
-    # is non-negative, but also places where it is null that we know aren't land.
-    annual_water = (water_index >= 0) | (consensus_ocean & water_index.isnull())
+    # is non-negative, but also places where it is null that we know aren't
+    # land. Raw GADM isn't used here: where it's drawn past the coast (or
+    # around a whole atoll, like Sikaiana), it would cut the water next to the
+    # coast off from the ocean.
+    annual_water = (water_index >= 0) | (~consensus_land & water_index.isnull())
 
-    # Define core ocean areas as places that are not always land, eroded by 60-m
+    # Define core ocean as places that are neither consensus nor GADM land, a
+    # liberal definition of land since GADM doesn't generally include inland
+    # water bodies (though it sometimes includes rivers in PNG and Fiji, which
+    # are handled during certainty masking). Eroded by 60 m.
+    consensus_ocean = ~(consensus_land | gadm_land)
     core_ocean = mask_cleanup(consensus_ocean, mask_filters=[("erosion", 2)])
 
     # Define ocean for each year by removing water that is not connected to ocean

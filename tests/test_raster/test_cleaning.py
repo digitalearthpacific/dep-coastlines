@@ -8,6 +8,7 @@ from shapely.geometry import box
 from dep_coastlines.raster.cleaning import (
     fill_with_nearby_dates,
     load_land_additions,
+    map_inland_water,
     remove_disconnected_land,
     smooth_gaussian,
 )
@@ -260,3 +261,31 @@ def test_load_land_additions_with_additions():
     )
     inside_point = additions.geometry.iloc[0].representative_point()
     assert result.sel(x=inside_point.x, y=inside_point.y, method="nearest")
+
+
+def test_map_inland_water_keeps_coastal_water_under_gadm_overhang():
+    # Land in columns 0-4, a pond at (5, 2), and a water ring in columns 5-6.
+    # GADM is drawn too far out, to column 7. Past the ring, the water index
+    # is empty (outside the analysis zone).
+    shape = (12, 20)
+    coords = {"y": np.arange(shape[0]), "x": np.arange(shape[1])}
+    consensus_land = np.zeros(shape, dtype=bool)
+    consensus_land[:, :5] = True
+    consensus_land[5, 2] = False
+    gadm_land = np.zeros(shape, dtype=bool)
+    gadm_land[:, :8] = True
+    water_index = np.full(shape, np.nan)
+    water_index[:, :5] = -1.0
+    water_index[5, 2] = 0.5
+    water_index[:, 5:7] = 0.3
+
+    inland_water = map_inland_water(
+        xr.DataArray(consensus_land, dims=("y", "x"), coords=coords),
+        xr.DataArray(gadm_land, dims=("y", "x"), coords=coords),
+        xr.DataArray(water_index, dims=("y", "x"), coords=coords),
+    )
+
+    # The ring connects to the ocean through the empty GADM overhang
+    assert not inland_water[:, 5:7].any()
+    # The pond doesn't
+    assert inland_water[5, 2]
