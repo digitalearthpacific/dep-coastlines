@@ -8,7 +8,7 @@ spec:
   podGC:
     strategy: OnWorkflowSuccess
     deleteDelayDuration: 600s
-  parallelism: 100
+  parallelism: 200
   podMetadata:
     labels:
       app: coastlines
@@ -92,16 +92,16 @@ spec:
     retryStrategy:
       limit: "3"
       retryPolicy: "Always"
-    # 64Gi, then 96Gi, 128Gi and 160Gi for later tries. Request equals limit so
+    # 32Gi, then 64Gi, 96Gi and 128Gi for later tries. Request equals limit so
     # nodes aren't overpacked by pods using more than they asked for.
     podSpecPatch: |
       containers:
         - name: main
           resources:
             requests:
-              memory: "{{=(sprig.int(retries) * 32) + 64}}Gi"
+              memory: "{{=(sprig.int(retries) * 32) + 32}}Gi"
             limits:
-              memory: "{{=(sprig.int(retries) * 32) + 64}}Gi"
+              memory: "{{=(sprig.int(retries) * 32) + 32}}Gi"
     inputs:
       parameters:
       - name: column
@@ -112,10 +112,10 @@ spec:
       resources:
         requests:
           cpu: 4
-          memory: 64Gi
+          memory: 32Gi
         limits:
           cpu: 8
-          memory: 64Gi
+          memory: 32Gi
       command: [ python ]
       args:
         - scripts/create_coastlines.py
