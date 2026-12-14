@@ -346,8 +346,9 @@ def test_cleaner_runs_without_model(mosaics):
 def test_cleaner_raises_when_no_coastline(
     dask_client, tile_mosaics, cleaner_model_file
 ):
-    # Open ocean in the middle of the tile
-    ocean_window = dict(x=slice(1000, 1100), y=slice(1500, 1600))
+    # Open ocean near the top of the tile, water in every year. Most of the
+    # tile is empty (outside the coastal area of interest).
+    ocean_window = dict(x=slice(217, 317), y=slice(32, 132))
     ocean = [mosaic.isel(ocean_window) for mosaic in tile_mosaics]
     assert ocean[0].twndwi.notnull().any()
     with pytest.raises(NoOutputError):
