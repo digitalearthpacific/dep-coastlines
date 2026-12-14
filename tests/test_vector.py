@@ -157,14 +157,14 @@ def test_rates_of_change_does_not_change_inputs(
         (dict(angle_std=45), "high angular variability"),
         # Later rules take priority over earlier ones
         (dict(rate_time=250, angle_std=45), "high angular variability"),
-        (dict(missing_years=3), "good"),
-        (dict(missing_years=4), "insufficient observations"),
-        (dict(angle_std=45, missing_years=4), "insufficient observations"),
+        (dict(missing_years=5), "good"),
+        (dict(missing_years=6), "insufficient observations"),
+        (dict(angle_std=45, missing_years=6), "insufficient observations"),
     ],
 )
 def test_roc_stats_certainty(point, expected_certainty):
-    # Ten years of data, so 7 valid years (75%, rounded down) are needed
-    years = range(2000, 2010)
+    # Twenty years of data, of which 15 must be valid
+    years = range(2000, 2020)
     missing_years = years[: point.get("missing_years", 0)]
     distances = {
         f"dist_{year}": [np.nan if year in missing_years else 1.0] for year in years
