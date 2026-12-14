@@ -275,12 +275,8 @@ def remove_disconnected_land(
     zones, zone_count = label(candidate.values, structure)
 
     # Keep regions holding any certain land. Zone 0 is the background.
-    connected = (
-        np.bincount(
-            zones.ravel(), weights=certain.values.ravel(), minlength=zone_count + 1
-        )
-        > 0
-    )
+    connected = np.zeros(zone_count + 1, dtype=bool)
+    connected[zones[certain.values]] = True
     connected[0] = False
     return candidate.copy(data=connected[zones])
 
