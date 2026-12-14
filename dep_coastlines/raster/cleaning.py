@@ -66,7 +66,10 @@ def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
     # mismapped (include too much land) is not included.
     core_land = mask_cleanup(gadm_land, mask_filters=[("erosion", 60)]) | land_additions
 
-    consensus_land = find_consensus_land(mosaics, core_land)
+    # The median of each water index over all years, null where there's no data
+    medians = mosaics[["ndwi", "mndwi", "nirwi"]].median(dim="year", skipna=True)
+    consensus_land = find_consensus_land(medians)
+    consensus_water = find_consensus_water(medians)
 
     # Define candidate land as areas identified as land in this year's data.
     # This contains land, but also likely some areas misidentified due to
@@ -74,7 +77,9 @@ def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
     candidate_land = water_index < 0
 
     # Identify land areas connected in some way to consensus areas.
-    connected_areas = remove_disconnected_land(consensus_land, candidate_land)
+    connected_areas = remove_disconnected_land(
+        consensus_land | core_land, candidate_land
+    )
 
     # Define consensus land for each year as known land areas or places
     # connected to it.
@@ -92,27 +97,37 @@ def mask_to_coastal_zone(water_index: DataArray, mosaics: Dataset) -> DataArray:
     water_index = water_index.where(analysis_zone)
 
     # Now remove inland water, defined as places not connected to the ocean.
-    annual_inland_water = map_inland_water(consensus_land, gadm_land, water_index)
+    annual_inland_water = map_inland_water(
+        consensus_land, consensus_water, gadm_land | land_additions, water_index
+    )
     return water_index.where(~annual_inland_water)
 
 
-def find_consensus_land(mosaics: Dataset, core_land: DataArray) -> DataArray:
+def find_consensus_land(medians: Dataset) -> DataArray:
     """Find land that all water indices agree on across years.
 
     Args:
-        mosaics: Mosaics with the variables `ndwi`, `mndwi` and `nirwi`, and
-            a "year" dimension.
-        core_land: Known land, which is always included.
+        medians: The median over all years of each water index, with the
+            variables `ndwi`, `mndwi` and `nirwi`.
 
     Returns:
-        A boolean DataArray, true where the median of every water index over
-        all years is land, or where `core_land` is true.
+        A boolean DataArray, true where every median is land.
     """
-    return (
-        (mosaics.ndwi.median(dim="year", skipna=True) < 0)
-        & (mosaics.mndwi.median(dim="year", skipna=True) < 0)
-        & (mosaics.nirwi.median(dim="year", skipna=True) < 0)
-    ) | core_land
+    return (medians.ndwi < 0) & (medians.mndwi < 0) & (medians.nirwi < 0)
+
+
+def find_consensus_water(medians: Dataset) -> DataArray:
+    """Find places any water index shows as water across years.
+
+    Args:
+        medians: The median over all years of each water index, with the
+            variables `ndwi`, `mndwi` and `nirwi`.
+
+    Returns:
+        A boolean DataArray, true where any median is water. False where
+        there's no data, unlike the inverse of :func:`find_consensus_land`.
+    """
+    return (medians.ndwi >= 0) | (medians.mndwi >= 0) | (medians.nirwi >= 0)
 
 
 def define_analysis_zone(
@@ -253,14 +268,20 @@ def remove_disconnected_land(
 
 
 def map_inland_water(
-    consensus_land: DataArray, gadm_land: DataArray, water_index: DataArray
+    consensus_land: DataArray,
+    consensus_water: DataArray,
+    gadm_land: DataArray,
+    water_index: DataArray,
 ) -> DataArray:
     """Map inland water bodies based on their lack of connection to ocean.
 
     Args:
-        consensus_land: A boolean DataArray of land in every year. It includes
-            GADM land eroded inward.
-        gadm_land: A boolean DataArray of GADM land, not eroded.
+        consensus_land: A boolean DataArray of land that all water indices
+            agree on across years.
+        consensus_water: A boolean DataArray of places any water index
+            shows as water across years.
+        gadm_land: A boolean DataArray of GADM land, not eroded, plus any
+            other known land.
         water_index: The continuous water index for each year, where positive
             values indicate water and negative indicate land. Has dims x, y &
             year.
@@ -269,18 +290,24 @@ def map_inland_water(
         A boolean DataArray with dims x, y and year indicating areas of inland
         water for each year.
     """
-    # First create an annual water map. It is places where the water index
-    # is non-negative, but also places where it is null that we know aren't
-    # land. Raw GADM isn't used here: where it's drawn past the coast (or
-    # around a whole atoll, like Sikaiana), it would cut the water next to the
-    # coast off from the ocean.
-    annual_water = (water_index >= 0) | (~consensus_land & water_index.isnull())
-
-    # Define core ocean as places that are neither consensus nor GADM land, a
-    # liberal definition of land since GADM doesn't generally include inland
-    # water bodies (though it sometimes includes rivers in PNG and Fiji, which
-    # are handled during certainty masking). Eroded by 60 m.
+    # Define consensus ocean as places that are neither consensus nor GADM
+    # land, a liberal definition of land since GADM doesn't generally include
+    # inland water bodies (though it sometimes includes rivers in PNG and
+    # Fiji, which are handled during certainty masking).
     consensus_ocean = ~(consensus_land | gadm_land)
+
+    # Create an annual water map. It is places where the water index is
+    # non-negative, and null places that are ocean or that the water indices
+    # show as water. The second covers GADM drawn past the coast (or around a
+    # whole atoll, like Sikaiana), which would otherwise cut the water next
+    # to the coast off from the ocean. Gaps over land, or past the edge of
+    # the tile, aren't water, so they can't join inland water (like Lake
+    # Tegano on Rennell) to the ocean.
+    annual_water = (water_index >= 0) | (
+        (consensus_ocean | consensus_water) & water_index.isnull()
+    )
+
+    # Core ocean is consensus ocean eroded by 60 m
     core_ocean = mask_cleanup(consensus_ocean, mask_filters=[("erosion", 2)])
 
     # Define ocean for each year by removing water that is not connected to ocean

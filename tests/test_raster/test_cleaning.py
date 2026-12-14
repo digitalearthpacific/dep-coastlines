@@ -266,26 +266,78 @@ def test_load_land_additions_with_additions():
 def test_map_inland_water_keeps_coastal_water_under_gadm_overhang():
     # Land in columns 0-4, a pond at (5, 2), and a water ring in columns 5-6.
     # GADM is drawn too far out, to column 7. Past the ring, the water index
-    # is empty (outside the analysis zone).
-    shape = (12, 20)
-    coords = {"y": np.arange(shape[0]), "x": np.arange(shape[1])}
-    consensus_land = np.zeros(shape, dtype=bool)
+    # is empty (outside the analysis zone), but the mosaics show water.
+    consensus_land = np.zeros(SHAPE, dtype=bool)
     consensus_land[:, :5] = True
     consensus_land[5, 2] = False
-    gadm_land = np.zeros(shape, dtype=bool)
+    consensus_water = ~consensus_land
+    gadm_land = np.zeros(SHAPE, dtype=bool)
     gadm_land[:, :8] = True
-    water_index = np.full(shape, np.nan)
+    water_index = np.full(SHAPE, np.nan)
     water_index[:, :5] = -1.0
     water_index[5, 2] = 0.5
     water_index[:, 5:7] = 0.3
 
-    inland_water = map_inland_water(
-        xr.DataArray(consensus_land, dims=("y", "x"), coords=coords),
-        xr.DataArray(gadm_land, dims=("y", "x"), coords=coords),
-        xr.DataArray(water_index, dims=("y", "x"), coords=coords),
+    inland_water = _map_inland_water(
+        consensus_land, consensus_water, gadm_land, water_index
     )
 
     # The ring connects to the ocean through the empty GADM overhang
     assert not inland_water[:, 5:7].any()
     # The pond doesn't
     assert inland_water[5, 2]
+
+
+def test_map_inland_water_keeps_lake_cut_off_by_gaps_over_land():
+    # GADM land in columns 0-11, with a lake in rows 4-6, columns 5-6. A line
+    # of empty pixels (e.g. masked cloud) over land runs from the lake to the
+    # ocean, which is empty past column 11.
+    gadm_land = np.zeros(SHAPE, dtype=bool)
+    gadm_land[:, :12] = True
+    consensus_land = gadm_land.copy()
+    consensus_land[4:7, 5:7] = False
+    consensus_water = ~consensus_land
+    water_index = np.full(SHAPE, np.nan)
+    water_index[:, :12] = -1.0
+    water_index[4:7, 5:7] = 0.5
+    water_index[5, 7:12] = np.nan
+
+    inland_water = _map_inland_water(
+        consensus_land, consensus_water, gadm_land, water_index
+    )
+
+    assert inland_water[4:7, 5:7].all()
+
+
+def test_map_inland_water_keeps_water_cut_off_by_the_tile_edge():
+    # GADM land in columns 0-11, and the ocean past it. Rows 0-4 are past the
+    # edge of the tile, so have no data at all. A river patch (rows 5-6,
+    # columns 3-4) and a river reach to the ocean (rows 5-6, columns 8-11)
+    # both touch that edge, but are separated by land inside the tile.
+    gadm_land = np.zeros(SHAPE, dtype=bool)
+    gadm_land[:, :12] = True
+    water_index = np.full(SHAPE, np.nan)
+    water_index[5:, :12] = -1.0
+    water_index[5:7, 3:5] = 0.5
+    water_index[5:7, 8:12] = 0.5
+    # Neither land nor water is known past the tile edge
+    consensus_land = water_index < 0
+    consensus_water = water_index >= 0
+
+    inland_water = _map_inland_water(
+        consensus_land, consensus_water, gadm_land, water_index
+    )
+
+    assert inland_water[5:7, 3:5].all()
+    assert not inland_water[5:7, 8:12].any()
+
+
+SHAPE = (12, 20)
+
+
+def _map_inland_water(*arrays: np.ndarray) -> xr.DataArray:
+    """Run map_inland_water on numpy arrays of shape SHAPE."""
+    coords = {"y": np.arange(SHAPE[0]), "x": np.arange(SHAPE[1])}
+    return map_inland_water(
+        *(xr.DataArray(array, dims=("y", "x"), coords=coords) for array in arrays)
+    )
