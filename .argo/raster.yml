@@ -14,8 +14,14 @@ spec:
       app: coastlines
     annotations:
       karpenter.sh/do-not-disrupt: "true"
+  # Run on DEP's spot data-processing nodes, which are tagged for cost reporting
   nodeSelector:
-    karpenter.sh/capacity-type: "spot"
+    dep/workload: data-processing
+  tolerations:
+    - key: dep/workload
+      operator: Equal
+      value: data-processing
+      effect: NoSchedule
   dnsConfig:
     options:
       - name: ndots
