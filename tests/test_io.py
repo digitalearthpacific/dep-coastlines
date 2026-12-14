@@ -11,6 +11,7 @@ import rustac
 import xarray as xr
 from dep_tools.aws import write_to_s3
 from dep_tools.namers import GenericItemPath, S3ItemPath
+from pyogrio import list_layers
 from pystac import Asset, Item
 from pystac_client import Client
 from shapely.geometry import LineString
@@ -369,5 +370,9 @@ def test_coastline_writer(
         assert raster.tags()["dep_version"] == local_itempath.version
     assert len(gpd.read_file(tmp_path / paths[1])) == len(coastlines)
     assert len(gpd.read_file(tmp_path / paths[2])) == len(rates_of_change)
+    # Layers are named with the tile id as in the file names
+    tile_id = local_itempath._format_item_id(tile, join_str="_")
+    assert list_layers(tmp_path / paths[1])[:, 0].tolist() == [f"lines_{tile_id}"]
+    assert list_layers(tmp_path / paths[2])[:, 0].tolist() == [f"roc_{tile_id}"]
     item = json.loads((tmp_path / paths[3]).read_text())
     assert set(item["assets"]) == {WATER_INDEX_ASSET, "coastlines", "rates_of_change"}

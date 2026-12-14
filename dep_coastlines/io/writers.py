@@ -113,12 +113,14 @@ class CoastlineWriter(Writer):
         schema_overrides: dict[str, str] | None = None,
     ) -> str:
         path = self._path(item_id, ext)
+        # e.g. lines_075_025 for tile (75, 25), as in the file names
+        tile_id = self._itempath._format_item_id(item_id, join_str="_")
         self._write(
             data,
             path,
             driver="GPKG",
             engine="fiona",
-            layer=f"{layer_prefix}_{item_id}",
+            layer=f"{layer_prefix}_{tile_id}",
             schema=_schema(data, geometry, schema_overrides or {}),
         )
         return path
