@@ -36,12 +36,6 @@ spec:
 
   templates:
   - name: workflow-entrypoint
-    podSpecPatch: |
-      containers:
-        - name: main
-          resources:
-            limits:
-              memory: "{{=(sprig.int(retries) * 32) + 64}}Gi"
     dag:
       tasks:
         # Fit the cloud model for this mosaic version, if not already done
@@ -98,6 +92,16 @@ spec:
     retryStrategy:
       limit: "3"
       retryPolicy: "Always"
+    # 64Gi, then 96Gi, 128Gi and 160Gi for later tries. Request equals limit so
+    # nodes aren't overpacked by pods using more than they asked for.
+    podSpecPatch: |
+      containers:
+        - name: main
+          resources:
+            requests:
+              memory: "{{=(sprig.int(retries) * 32) + 64}}Gi"
+            limits:
+              memory: "{{=(sprig.int(retries) * 32) + 64}}Gi"
     inputs:
       parameters:
       - name: column
@@ -108,7 +112,7 @@ spec:
       resources:
         requests:
           cpu: 4
-          memory: 32Gi
+          memory: 64Gi
         limits:
           cpu: 8
           memory: 64Gi
