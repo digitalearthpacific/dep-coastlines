@@ -35,7 +35,7 @@ from dep_coastlines.cloud_model.predictor import ModelPredictor
 from dep_coastlines.config import (
     CLOUD_MODEL_URL,
     HTTPS_PREFIX,
-    MINIMUM_VALID_OBSERVATION_FRACTION,
+    MINIMUM_VALID_OBSERVATIONS,
     OUTPUT_CRS,
 )
 from dep_coastlines.raster.cleaning import (
@@ -271,7 +271,7 @@ def add_attributes(
 def calculate_roc_stats(
     ratesofchange: DataFrame,
     initial_year: int,
-    minimum_valid_fraction: float = MINIMUM_VALID_OBSERVATION_FRACTION,
+    minimum_valid_observations: int = MINIMUM_VALID_OBSERVATIONS,
 ) -> DataFrame:
     """Calculate rates of change statistics and certainty.
 
@@ -284,7 +284,7 @@ def calculate_roc_stats(
             :func:`calculate_rates_of_change`.
         initial_year: The first year of data, used as the base year for
             net shoreline movement.
-        minimum_valid_fraction: The share of years a point needs valid
+        minimum_valid_observations: The number of years a point needs valid
             observations for to be marked "good".
 
     Returns:
@@ -301,9 +301,6 @@ def calculate_roc_stats(
     ratesofchange.loc[ratesofchange.angle_std > 30, "certainty"] = (
         "high angular variability"
     )
-    # Scale the threshold to the number of years in the data
-    number_of_years = ratesofchange.columns.str.contains("dist_").sum()
-    minimum_valid_observations = int(number_of_years * minimum_valid_fraction)
     ratesofchange.loc[
         ratesofchange.valid_obs < minimum_valid_observations, "certainty"
     ] = "insufficient observations"

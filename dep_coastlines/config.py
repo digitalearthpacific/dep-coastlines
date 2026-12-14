@@ -65,9 +65,12 @@ DATASET_DEFAULTS = {
     VECTOR_DATASET_ID: (VECTOR_VERSION, VECTOR_DATETIME),
 }
 """dict: The current version and full period of each per-tile dataset."""
-MINIMUM_VALID_OBSERVATION_FRACTION = 0.75
-"""float: The share of years a rates-of-change point needs valid
-observations for to be marked "good". Matches DEA Coastlines."""
+MINIMUM_VALID_OBSERVATIONS = 15
+"""int: The number of years a rates-of-change point needs valid observations
+for to be marked "good". DE Africa Coastlines uses 15 (of 22 years). DEA
+Coastlines used 25 (of 34), later 75% of years so short periods still have
+good points. 75% of our 27 years (20) marks most points on cloudy atolls like
+Tarawa, where early Landsat years are patchy, as insufficient."""
 
 TIDE_MODEL = "FES2022_extrapolated"
 """str: The pyTMD tide model name. The extrapolated FES2022 ocean tide fills
