@@ -20,6 +20,7 @@
 #
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import cast
@@ -554,14 +555,14 @@ def build_tiles(output_gpkg: Path, output_file: Path) -> None:
         for layer_name in fiona.listlayers(output_gpkg)
         if layer_name != "layer_styles"
     }
-    tippecanoe_layers = ""
+    tippecanoe_layers = []
     for name, gdf in layers.items():
         gdf = gdf.to_crs(4326)
         gdf["geometry"] = gdf.geometry.apply(shift_line_longitudes)
         output_geojson_path = output_file.parent / f"{output_file.stem}_{name}.geojson"
         output_pmtile_path = output_file.parent / f"{output_file.stem}_{name}.pmtiles"
         gdf.to_file(output_geojson_path)
-        tippecanoe_layers += f"{output_pmtile_path} "
+        tippecanoe_layers.append(str(output_pmtile_path))
         roc_opts = " -y sig_time -y rate_time -y certainty"
         opts = dict(
             hotspots_zoom_1=f"-B 0 {roc_opts}",
@@ -570,11 +571,17 @@ def build_tiles(output_gpkg: Path, output_file: Path) -> None:
             rates_of_change=f"-B 10 {roc_opts} -y se_time",
             shorelines_annual="-y year -y certainty",
         )[name]
-        os.system(
-            f"tippecanoe {opts} -pi -z13 -f -o {output_pmtile_path} -L {name}:{output_geojson_path}"
+        # check=True, as tippecanoe leaves a broken file when it stops early
+        subprocess.run(
+            f"tippecanoe {opts} -pi -z13 -f -o {output_pmtile_path} "
+            f"-L {name}:{output_geojson_path}".split(),
+            check=True,
         )
 
-    os.system(f"tile-join -f -pk -o {output_file} {tippecanoe_layers}")
+    subprocess.run(
+        ["tile-join", "-f", "-pk", "-o", str(output_file), *tippecanoe_layers],
+        check=True,
+    )
 
 
 def shift_line_longitudes(geometry: BaseGeometry) -> BaseGeometry:
