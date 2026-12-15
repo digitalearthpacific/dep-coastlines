@@ -152,7 +152,15 @@ def flag_lagoon_shorelines(
     shorelines = cast(
         gpd.GeoDataFrame, shorelines.drop(columns="side", errors="ignore")
     )
-    flagged = join_regions(shorelines, _side_zones(labelled), "side")
+    # Number the lines, so their pieces in separate zones can be joined again
+    numbered = cast(
+        gpd.GeoDataFrame, shorelines.assign(line_number=np.arange(len(shorelines)))
+    )
+    pieces = join_regions(numbered, _side_zones(labelled), "side")
+    flagged = cast(
+        gpd.GeoDataFrame,
+        _join_pieces(pieces, ["line_number", "side"]).drop(columns="line_number"),
+    )
     return set_certainty(flagged, flagged.side.map(SIDE_CERTAINTY))
 
 
@@ -404,6 +412,26 @@ def _side_zones(points: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     # compares each line with zones near it. One shape per side spanning the
     # Pacific made it take hours.
     return zones.dissolve("side", as_index=False).explode(ignore_index=True)
+
+
+def _join_pieces(pieces: gpd.GeoDataFrame, keys: list[str]) -> gpd.GeoDataFrame:
+    """One multi-part line for each group of `keys` (which may be empty),
+    with the other columns and the index of its first piece.
+
+    The parts are collected as they are, so no vertices are added or moved.
+    """
+    parts = cast(gpd.GeoDataFrame, pieces.reset_index()).explode(ignore_index=True)
+    parts = parts.loc[~parts.geometry.is_empty].reset_index(drop=True)
+    group = parts.groupby(keys, dropna=False, sort=False).ngroup().to_numpy()
+    # multilinestrings needs the parts sorted by group
+    order = group.argsort(kind="stable")
+    lines = shapely.multilinestrings(
+        parts.geometry.to_numpy()[order], indices=group[order]
+    )
+    # Groups are numbered in the order they first appear, as are these rows
+    first = parts.loc[~pd.Series(group).duplicated().to_numpy()]
+    joined = first.set_geometry(lines).set_index(pieces.index.names)
+    return cast(gpd.GeoDataFrame, joined)
 
 
 def _rim_gaps(islets: np.ndarray) -> np.ndarray:

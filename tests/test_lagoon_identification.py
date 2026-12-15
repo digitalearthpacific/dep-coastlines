@@ -266,6 +266,23 @@ def test_side_zones_keeps_separate_areas_apart(straight_coast):
     assert (zones.geom_type == "Polygon").all()
 
 
+def test_flag_lagoon_shorelines_gives_one_line_per_side(straight_coast):
+    """A line through separate zones of the same side stays one line per side.
+    One piece per zone made 2 million shorelines, too many for tippecanoe."""
+    points, shorelines = straight_coast
+    far_away = points.set_geometry(points.translate(yoff=10_000))
+    both = gpd.GeoDataFrame(pd.concat([points, far_away]), crs=points.crs)
+    two_coasts = shapely.MultiLineString(
+        [shorelines.geometry.iloc[0], shorelines.translate(yoff=10_000).iloc[0]]
+    )
+
+    flagged = flag_lagoon_shorelines(shorelines.set_geometry([two_coasts]), both)
+
+    assert sorted(flagged.side) == ["lagoon", "ocean"]
+    assert flagged.length.to_numpy() == pytest.approx([600, 600])
+    assert (flagged.index == 2020).all() and flagged.index.dtype == "int32"
+
+
 def test_flag_lagoon_shorelines_leaves_lines_far_from_points(straight_coast):
     points, shorelines = straight_coast
     far = shorelines.translate(yoff=10_000)
