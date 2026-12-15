@@ -221,32 +221,58 @@ def load_water_index(parts: gpd.GeoSeries) -> xr.Dataset | None:
         parts: The atoll's geometries, indexed by part (see :func:`load_atolls`).
 
     Returns:
-        One variable per year, at PIXEL_M, in the UTM zone the grid gives most
-        of the atoll's tiles. None if no tile covering the atoll has coastlines.
+        One variable per tile, the median over that tile's years (see
+        :func:`_median_water_index`), at PIXEL_M, in the UTM zone the grid
+        gives most of the atoll's tiles. None if no tile covering the atoll
+        has coastlines.
     """
     grid = buffered_grid()
     assert grid.crs is not None
     tiles = grid.loc[grid.intersects(parts.to_crs(grid.crs).loc["outline"])]
-    itempath = coastlineItemPath(VECTOR_DATASET_ID, VECTOR_VERSION, VECTOR_DATETIME)
-    items = []
-    for tile in tiles.index:
-        try:
-            items.append(Item.from_file(f"{HTTPS_PREFIX}/{itempath.stac_path(tile)}"))
-        # pystac wraps the HTTP error of a missing file in a plain Exception.
-        # Anything else (e.g. a timeout) is raised, so no atoll is skipped
-        # by accident.
-        except Exception as error:
-            if not isinstance(error.__cause__, HTTPError):
-                raise
+    items = [item for tile in tiles.index if (item := _tile_item(tile)) is not None]
     # e.g. an atoll outside the grid
     if not items:
         return None
     crs = f"EPSG:{tiles.epsg.mode().iloc[0]}"
     outline = parts.to_crs(crs).loc["outline"]
     area = Geometry(outline.buffer(OCEAN_MARGIN_M), crs=crs)
-    return odc.stac.load(items, geopolygon=area, crs=crs, resolution=PIXEL_M).squeeze(
-        "time"
-    )
+    return _median_water_index(items, area, crs)
+
+
+def _tile_item(tile: tuple) -> Item | None:
+    """The STAC Item of a tile's coastlines, or None if the tile has none.
+
+    Args:
+        tile: The tile's (column, row).
+    """
+    itempath = coastlineItemPath(VECTOR_DATASET_ID, VECTOR_VERSION, VECTOR_DATETIME)
+    try:
+        return Item.from_file(f"{HTTPS_PREFIX}/{itempath.stac_path(tile)}")
+    # pystac wraps the HTTP error of a missing file in a plain Exception.
+    # Anything else (e.g. a timeout) is raised, so no atoll is skipped
+    # by accident.
+    except Exception as error:
+        if not isinstance(error.__cause__, HTTPError):
+            raise
+        return None
+
+
+def _median_water_index(items: list[Item], area: Geometry, crs: str) -> xr.Dataset:
+    """The median water index over the years of each tile, on one grid.
+
+    Tiles have a band for each year with data, so they can have different
+    numbers of bands. odc.stac reads every tile's bands by number, from the
+    first tile's list, so each tile is loaded on its own.
+
+    Returns:
+        One variable per tile, named by its item id, NaN outside the tile.
+    """
+    geobox = GeoBox.from_geopolygon(area, resolution=PIXEL_M, crs=crs)
+    medians = {}
+    for item in items:
+        years = odc.stac.load([item], geobox=geobox).squeeze("time")
+        medians[item.id] = years.to_dataarray().median("variable")
+    return xr.Dataset(medians)
 
 
 def label_atoll(
@@ -257,8 +283,9 @@ def label_atoll(
     Args:
         points: The points near the atoll.
         parts: The atoll's geometries, indexed by part (see :func:`load_atolls`).
-        water_index: The water index around the atoll, one variable per year,
-            as from :func:`load_water_index`. It must reach OCEAN_MARGIN_M
+        water_index: The water index around the atoll, as from
+            :func:`load_water_index`, one variable per tile (or per year). It
+            must reach OCEAN_MARGIN_M
             past the atoll's outline.
 
     Returns:
@@ -318,7 +345,8 @@ def _masks(
         return np.asarray(burned == 1)
 
     # Land is where the median over all years is land, like the consensus
-    # land in Cleaner. Pixels missing in every year are open water.
+    # land in Cleaner. Where tiles overlap, their medians are combined.
+    # Pixels with no data are open water.
     median = water_index.to_dataarray().median("variable")
     water = ~(median < 0).to_numpy()
     lagoon = water & burn("lagoon")

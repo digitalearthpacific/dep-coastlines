@@ -7,6 +7,7 @@ import pytest
 import shapely
 import xarray as xr
 from odc.geo.geobox import GeoBox
+from odc.geo.geom import Geometry
 from odc.geo.xr import xr_zeros
 from rasterio.features import rasterize
 from shapely.geometry import LineString, Point
@@ -18,6 +19,8 @@ from dep_coastlines.lagoon_identification import (
     PIXEL_M,
     _choose_side,
     _fill_ambiguous,
+    _median_water_index,
+    _tile_item,
     download_mcrmp,
     flag_lagoon_shorelines,
     flag_lagoon_side,
@@ -146,6 +149,32 @@ def test_load_water_index_is_none_outside_the_grid(atolls):
         pytest.skip("the analysis grid is not built on S3")
     clipperton = atolls.loc[atolls.atoll.str.contains("Clipperton")]
     assert load_water_index(clipperton.set_index("part").geometry) is None
+
+
+def test_median_water_index_takes_tiles_with_different_years():
+    """Tile 27,50 has a band for each of 27 years and tile 27,51, which it
+    overlaps, has 26 (no 2003). Loading both in one go asked 27,51 for a 27th
+    band."""
+    if not grid_is_built():
+        pytest.skip("the analysis grid is not built on S3")
+    # The tile with more years first, as that order failed
+    more_years, fewer_years = _tile_item((27, 50)), _tile_item((27, 51))
+    assert more_years is not None and fewer_years is not None
+    items = [more_years, fewer_years]
+    band_counts = [
+        len(item.assets["water_index"].extra_fields["raster:bands"]) for item in items
+    ]
+    assert band_counts == [27, 26]
+    # Around the water index of 27,51, which is inside 27,50
+    crs = "EPSG:32655"
+    area = Geometry(shapely.box(468000, 892400, 472500, 895800), crs=crs)
+
+    water_index = _median_water_index(items, area, crs)
+
+    assert list(water_index.data_vars) == [item.id for item in items]
+    geobox = water_index.odc.geobox
+    assert geobox is not None and geobox.resolution.x == PIXEL_M
+    assert water_index[fewer_years.id].notnull().any()
 
 
 @pytest.fixture
