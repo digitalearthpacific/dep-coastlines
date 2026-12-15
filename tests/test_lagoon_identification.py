@@ -20,6 +20,7 @@ from dep_coastlines.lagoon_identification import (
     _choose_side,
     _fill_ambiguous,
     _median_water_index,
+    _side_zones,
     _tile_item,
     download_mcrmp,
     flag_lagoon_shorelines,
@@ -249,6 +250,20 @@ def test_flag_lagoon_shorelines_splits_where_the_side_changes(straight_coast):
         lagoon="lagoon side", ocean="good"
     )
     assert flagged.index.name == "year" and flagged.index.dtype == "int32"
+
+
+def test_side_zones_keeps_separate_areas_apart(straight_coast):
+    """Zones far apart stay separate shapes, so the overlay with shorelines
+    can skip zones that are nowhere near a line. One shape per side spanning
+    the Pacific made flagging shorelines take hours."""
+    points, _ = straight_coast
+    far_away = points.set_geometry(points.translate(yoff=10_000))
+    both = gpd.GeoDataFrame(pd.concat([points, far_away]), crs=points.crs)
+
+    zones = _side_zones(both)
+
+    assert sorted(zones.side) == ["lagoon", "lagoon", "ocean", "ocean"]
+    assert (zones.geom_type == "Polygon").all()
 
 
 def test_flag_lagoon_shorelines_leaves_lines_far_from_points(straight_coast):

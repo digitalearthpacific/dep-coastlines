@@ -268,6 +268,10 @@ def _median_water_index(items: list[Item], area: Geometry, crs: str) -> xr.Datas
         One variable per tile, named by its item id, NaN outside the tile.
     """
     geobox = GeoBox.from_geopolygon(area, resolution=PIXEL_M, crs=crs)
+    # The bucket is public. Otherwise rasterio looks up AWS credentials for
+    # each band it reads, which took most of the time (about 16 s a tile).
+    # This applies to every odc.stac load in the process.
+    odc.stac.configure_rio(cloud_defaults=True, aws={"aws_unsigned": True})
     medians = {}
     for item in items:
         years = odc.stac.load([item], geobox=geobox).squeeze("time")
@@ -381,7 +385,8 @@ def _load_atoll(path: Path) -> gpd.GeoDataFrame:
 
 
 def _side_zones(points: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    """The area nearest each point, up to SHORELINE_ZONE_M away, merged by side."""
+    """The area nearest each point, up to SHORELINE_ZONE_M away, merged by side
+    into one polygon per separate area."""
     # Points in the same place would share a cell
     points = points.loc[~points.geometry.duplicated()]
     locations = points.geometry.to_numpy()
@@ -395,7 +400,10 @@ def _side_zones(points: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         ),
         crs=points.crs,
     )
-    return zones.dissolve("side", as_index=False)
+    # Split into separate polygons, so the overlay with shorelines only
+    # compares each line with zones near it. One shape per side spanning the
+    # Pacific made it take hours.
+    return zones.dissolve("side", as_index=False).explode(ignore_index=True)
 
 
 def _rim_gaps(islets: np.ndarray) -> np.ndarray:

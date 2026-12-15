@@ -39,6 +39,8 @@ from coastlines.vector import (
 from dep_tools.utils import shift_negative_longitudes
 from pyogrio.errors import DataSourceError
 from s3fs import S3FileSystem
+from shapely.geometry import LineString, MultiLineString
+from shapely.geometry.base import BaseGeometry
 from shapely.geometry.point import Point
 
 from dep_coastlines.common import (
@@ -555,7 +557,7 @@ def build_tiles(output_gpkg: Path, output_file: Path) -> None:
     tippecanoe_layers = ""
     for name, gdf in layers.items():
         gdf = gdf.to_crs(4326)
-        gdf["geometry"] = gdf.geometry.apply(shift_negative_longitudes)
+        gdf["geometry"] = gdf.geometry.apply(shift_line_longitudes)
         output_geojson_path = output_file.parent / f"{output_file.stem}_{name}.geojson"
         output_pmtile_path = output_file.parent / f"{output_file.stem}_{name}.pmtiles"
         gdf.to_file(output_geojson_path)
@@ -573,6 +575,21 @@ def build_tiles(output_gpkg: Path, output_file: Path) -> None:
         )
 
     os.system(f"tile-join -f -pk -o {output_file} {tippecanoe_layers}")
+
+
+def shift_line_longitudes(geometry: BaseGeometry) -> BaseGeometry:
+    """Fix lines across the antimeridian for tiles, ignoring empty parts.
+
+    dep_tools raises an error for a multi-part line with an empty part, which
+    would stop the run at its last step. Empty parts have no coordinates, so
+    dropping them loses nothing.
+    """
+    if isinstance(geometry, MultiLineString):
+        geometry = MultiLineString(
+            [part for part in geometry.geoms if not part.is_empty]
+        )
+    # dep_tools types this for lines, but the hotspot points pass through it too
+    return shift_negative_longitudes(cast(LineString | MultiLineString, geometry))
 
 
 def upload_dir(local_dir, version):
