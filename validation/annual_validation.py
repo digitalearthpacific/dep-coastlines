@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 from coastlines.validation import generate_transects
 from rasterio.enums import Resampling
+from shapely import line_merge
 from shapely.geometry import LineString, MultiPoint, Point
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
@@ -80,7 +81,8 @@ def line_along_transect(
 
 def generate_lines_of_difference(validation_lines, coastlines):
     print(validation_lines.set_id.iloc[0])
-    coastlines_geom = coastlines.geometry.union_all()
+    # Join touching pieces, so transects aren't dropped where one piece ends
+    coastlines_geom = line_merge(coastlines.geometry.union_all())
     transects = generate_transects(coastlines_geom, interval=30)
     lines = gpd.GeoDataFrame(
         geometry=transects.apply(

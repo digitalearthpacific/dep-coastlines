@@ -53,22 +53,25 @@ def load_coastlines(
     buffer: float | None = 100,
 ):
     """Load coastlines from the continental GeoPackage of VECTOR_VERSION,
-    within the bounds of `geom` buffered by `buffer`.
+    clipped to the bounds of `geom` buffered by `buffer`.
 
     The GeoPackage is downloaded from S3 if it is not already local.
     """
     buffered_geom = geom.buffer(buffer) if buffer is not None else geom
+    bounds = (
+        buffered_geom.total_bounds.tolist()
+        if isinstance(buffered_geom, gpd.GeoDataFrame)
+        else buffered_geom.union_all().bounds
+    )
     coastlines = gpd.read_file(
         downloaded_continental_gpkg(VECTOR_VERSION),
         layer=layer,
-        bbox=(
-            buffered_geom.total_bounds.tolist()
-            if isinstance(buffered_geom, gpd.GeoDataFrame)
-            else buffered_geom.union_all().bounds
-        ),
+        bbox=bounds,
         engine="pyogrio",
         use_arrow=True,
     )
+    # Features may span a whole territory, so keep only the part near geom
+    coastlines = coastlines.clip(bounds)
     if year:
         coastlines = coastlines.loc[coastlines.year == year]
     return coastlines
