@@ -120,6 +120,7 @@ def flag_lagoon_side(
         parts = atolls.loc[atolls.atoll == atoll].set_index("part").geometry
         water_index = load_water_index(parts)
         if water_index is None:
+            warnings.warn(f"No water index for {atoll}; its points are not labelled")
             return None
         return label_atoll(group.geometry, parts, water_index)
 
@@ -130,11 +131,9 @@ def flag_lagoon_side(
         labels = list(pool.map(lambda args: label(*args), groups))
 
     sides = np.full(len(points), None, dtype=object)
-    for (atoll, group), atoll_sides in zip(groups, labels):
-        if atoll_sides is None:
-            warnings.warn(f"No water index for {atoll}; its points are not labelled")
-            continue
-        sides[group.index] = atoll_sides
+    for (_, group), atoll_sides in zip(groups, labels):
+        if atoll_sides is not None:
+            sides[group.index] = atoll_sides
 
     points = cast(gpd.GeoDataFrame, points.assign(side=sides))
     return set_certainty(points, points.side.map(SIDE_CERTAINTY))
@@ -149,8 +148,7 @@ def flag_lagoon_shorelines(
     shoreline turns from the ocean into a channel between islets.
 
     Args:
-        shorelines: Annual shorelines, with a named index (e.g. "year"),
-            which is kept.
+        shorelines: Annual shorelines. The index (e.g. "year") is kept.
         points: Rates of change points from :func:`flag_lagoon_side`, in the
             same CRS.
 

@@ -257,21 +257,14 @@ def continental_cli(
         if OUTPUT_SHPS.exists():
             OUTPUT_SHPS.unlink()
 
-        # Combine annual shorelines into a single continental layer
-        from tempfile import NamedTemporaryFile
-
-        TMP_GPKG = NamedTemporaryFile(suffix=".gpkg").name
-        os.system(
-            f"ogrmerge.py -o "
-            f"{TMP_GPKG} {shoreline_paths} "
-            f"-single -overwrite_ds -t_srs epsg:3832 "
-            f"-nln shorelines_annual"
-        )
+        # Combine annual shorelines into a single continental layer. They
+        # are sorted by year when written to the output.
         MERGED_SHORELINES_GPKG.parent.mkdir(exist_ok=True, parents=True)
         os.system(
-            f"ogr2ogr -overwrite {MERGED_SHORELINES_GPKG} {TMP_GPKG} "
-            f"-dialect sqlite -nln shorelines_annual "
-            f'-sql "select * from shorelines_annual order by year"'
+            f"ogrmerge.py -o "
+            f"{MERGED_SHORELINES_GPKG} {shoreline_paths} "
+            f"-single -overwrite_ds -t_srs epsg:3832 "
+            f"-nln shorelines_annual"
         )
         log.info("Merging annual shorelines complete")
 
@@ -334,8 +327,8 @@ def continental_cli(
     ratesofchange_gdf.to_file(
         OUTPUT_GPKG, layer="rates_of_change", engine="pyogrio", use_arrow=True
     )
-    # Sorted by year, as the merge writes them
-    shorelines_gdf.sort_index().to_file(
+    # Sorted by year, keeping the merged order within each year
+    shorelines_gdf.sort_index(kind="stable").to_file(
         OUTPUT_GPKG, layer="shorelines_annual", engine="pyogrio", use_arrow=True
     )
 

@@ -332,12 +332,11 @@ def points_on_line(
     parts = shapely.get_parts(line)
     lengths = shapely.length(parts)
     ends = np.cumsum(lengths)
+    starts = ends - lengths
     distances = np.arange(0, int(line.length), distance)
     # The part each distance falls in; one at the very end is on the last part
     part = np.minimum(np.searchsorted(ends, distances, side="right"), len(parts) - 1)
-    points = shapely.line_interpolate_point(
-        parts[part], distances - (ends[part] - lengths[part])
-    )
+    points = shapely.line_interpolate_point(parts[part], distances - starts[part])
     return gpd.GeoDataFrame(geometry=points, crs=gdf.crs)
 
 
@@ -350,8 +349,8 @@ def flag_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     Lines that cross the edge of an area are split there.
 
     Args:
-        features: Coastlines or rates of change points, with a CRS. Lines
-            need a named index (e.g. "year"), which is kept.
+        features: Coastlines or rates of change points, with a CRS. The
+            index (e.g. "year") is kept.
 
     Returns:
         The features with "certainty" set within the areas.
@@ -422,15 +421,18 @@ def _split_lines(
     # Pieces inside each region a part crosses
     line_index, area_index = shapely.STRtree(areas).query(lines, predicate="intersects")
     inside = shapely.intersection(lines[line_index], areas[area_index])
-    # Pieces outside every region
+    # Pieces outside every region. Most parts cross only one region, so
+    # only the others need their regions joined first.
+    crossed = Series(area_index).groupby(line_index).agg(list)
+    crossed_areas = np.array(
+        [
+            areas[found[0]] if len(found) == 1 else shapely.union_all(areas[found])
+            for found in crossed
+        ],
+        dtype=object,
+    )
     outside = lines.copy()
-    by_line = np.argsort(line_index, kind="stable")
-    crossed_lines, starts = np.unique(line_index[by_line], return_index=True)
-    crossed_areas = np.split(area_index[by_line], starts[1:])
-    for line, crossed in zip(crossed_lines, crossed_areas):
-        outside[line] = shapely.difference(
-            lines[line], shapely.union_all(areas[crossed])
-        )
+    outside[crossed.index] = shapely.difference(lines[crossed.index], crossed_areas)
 
     # Lines only: a part touching a region's edge gives a point
     pieces, piece_index = shapely.get_parts(
@@ -465,8 +467,9 @@ def _join_pieces(
     keys = DataFrame(dict(row=rows[by_row], value=values[by_row]))
     numbers = keys.groupby(["row", "value"], dropna=False, sort=False).ngroup()
     # multilinestrings needs the pieces sorted by group
-    order = by_row[np.argsort(numbers.to_numpy(), kind="stable")]
-    group = np.sort(numbers.to_numpy(), kind="stable")
+    by_group = np.argsort(numbers.to_numpy(), kind="stable")
+    order = by_row[by_group]
+    group = numbers.to_numpy()[by_group]
     # Directed, so parts keep the direction they were traced in
     merged = shapely.line_merge(
         shapely.multilinestrings(pieces[order], indices=group), directed=True
@@ -476,7 +479,7 @@ def _join_pieces(
     parts, line_index = shapely.get_parts(merged, return_index=True)
     lines = shapely.multilinestrings(parts, indices=line_index)
     # The first piece of each group gives its feature and value
-    first = order[np.r_[True, group[1:] != group[:-1]]] if len(group) else order
+    first = order[np.unique(group, return_index=True)[1]]
     joined = features.iloc[rows[first]].assign(**{column: values[first]})
     return cast(gpd.GeoDataFrame, joined.set_geometry(lines, crs=features.crs))
 
