@@ -28,6 +28,7 @@ import json
 import warnings
 import zipfile
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
 from typing import cast
@@ -113,14 +114,27 @@ def flag_lagoon_side(
     # Points equally near two atolls go with one
     near = near.loc[~near.index.duplicated()]
 
-    sides = np.full(len(points), None, dtype=object)
-    for atoll, group in near.groupby("atoll"):
+    groups = list(near.groupby("atoll"))
+
+    def label(atoll: str, group: gpd.GeoDataFrame) -> np.ndarray | None:
         parts = atolls.loc[atolls.atoll == atoll].set_index("part").geometry
         water_index = load_water_index(parts)
         if water_index is None:
+            return None
+        return label_atoll(group.geometry, parts, water_index)
+
+    # Atolls are labelled in threads, as most of the time is spent loading
+    # tiles. On a sample of 12 atolls, 4 threads took 60% of the time and
+    # more threads were no faster.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        labels = list(pool.map(lambda args: label(*args), groups))
+
+    sides = np.full(len(points), None, dtype=object)
+    for (atoll, group), atoll_sides in zip(groups, labels):
+        if atoll_sides is None:
             warnings.warn(f"No water index for {atoll}; its points are not labelled")
             continue
-        sides[group.index] = label_atoll(group.geometry, parts, water_index)
+        sides[group.index] = atoll_sides
 
     points = cast(gpd.GeoDataFrame, points.assign(side=sides))
     return set_certainty(points, points.side.map(SIDE_CERTAINTY))
@@ -152,15 +166,7 @@ def flag_lagoon_shorelines(
     shorelines = cast(
         gpd.GeoDataFrame, shorelines.drop(columns="side", errors="ignore")
     )
-    # Number the lines, so their pieces in separate zones can be joined again
-    numbered = cast(
-        gpd.GeoDataFrame, shorelines.assign(line_number=np.arange(len(shorelines)))
-    )
-    pieces = join_regions(numbered, _side_zones(labelled), "side")
-    flagged = cast(
-        gpd.GeoDataFrame,
-        _join_pieces(pieces, ["line_number", "side"]).drop(columns="line_number"),
-    )
+    flagged = join_regions(shorelines, _side_zones(labelled), "side")
     return set_certainty(flagged, flagged.side.map(SIDE_CERTAINTY))
 
 
@@ -412,39 +418,6 @@ def _side_zones(points: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     # compares each line with zones near it. One shape per side spanning the
     # Pacific made it take hours.
     return zones.dissolve("side", as_index=False).explode(ignore_index=True)
-
-
-def _join_pieces(pieces: gpd.GeoDataFrame, keys: list[str]) -> gpd.GeoDataFrame:
-    """One multi-part line for each group of `keys` (which may be empty),
-    with the other columns and the index of its first piece.
-
-    Parts of a group that meet end to end, in the same direction, are joined
-    into one part. No vertices are added or moved.
-    """
-    parts = cast(gpd.GeoDataFrame, pieces.reset_index()).explode(ignore_index=True)
-    parts = parts.loc[~parts.geometry.is_empty].reset_index(drop=True)
-    group = parts.groupby(keys, dropna=False, sort=False).ngroup().to_numpy()
-    # multilinestrings needs the parts sorted by group
-    order = group.argsort(kind="stable")
-    collected = shapely.multilinestrings(
-        parts.geometry.to_numpy()[order], indices=group[order]
-    )
-    lines = _join_touching(collected)
-    # Groups are numbered in the order they first appear, as are these rows
-    first = parts.loc[~pd.Series(group).duplicated().to_numpy()]
-    joined = first.set_geometry(lines).set_index(pieces.index.names)
-    return cast(gpd.GeoDataFrame, joined)
-
-
-def _join_touching(lines: np.ndarray) -> np.ndarray:
-    """Each multi-part line with its parts that meet end to end joined.
-
-    Directed, so parts keep the direction they were traced in. The result
-    stays multi-part, so the layer has a single geometry type.
-    """
-    merged = shapely.line_merge(lines, directed=True)
-    parts, line_index = shapely.get_parts(merged, return_index=True)
-    return cast(np.ndarray, shapely.multilinestrings(parts, indices=line_index))
 
 
 def _rim_gaps(islets: np.ndarray) -> np.ndarray:

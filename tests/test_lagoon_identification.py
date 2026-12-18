@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import cast
 
 import geopandas as gpd
 import numpy as np
@@ -20,7 +19,6 @@ from dep_coastlines.lagoon_identification import (
     PIXEL_M,
     _choose_side,
     _fill_ambiguous,
-    _join_pieces,
     _median_water_index,
     _side_zones,
     _tile_item,
@@ -283,32 +281,6 @@ def test_flag_lagoon_shorelines_gives_one_line_per_side(straight_coast):
     assert sorted(flagged.side) == ["lagoon", "ocean"]
     assert flagged.length.to_numpy() == pytest.approx([600, 600])
     assert (flagged.index == 2020).all() and flagged.index.dtype == "int32"
-
-
-def test_join_pieces_joins_parts_that_meet():
-    """Pieces cut from one line that meet end to end become one part again.
-    Unjoined, atoll shorelines held ten times as many parts as in 0.7.0.55."""
-    pieces = gpd.GeoDataFrame(
-        dict(
-            year=[2020, 2020, 2020],
-            side=["ocean", "ocean", "ocean"],
-            geometry=[
-                LineString([(0, 0), (100, 0)]),
-                LineString([(100, 0), (200, 0)]),
-                # Doesn't meet the others
-                LineString([(300, 0), (400, 0)]),
-            ],
-        ),
-        crs=UTM,
-    ).set_index("year")
-
-    joined = _join_pieces(cast(gpd.GeoDataFrame, pieces), ["side"])
-
-    assert len(joined) == 1
-    assert shapely.get_num_geometries(joined.geometry.iloc[0]) == 2
-    assert joined.geom_type.iloc[0] == "MultiLineString"
-    assert joined.length.iloc[0] == pytest.approx(300)
-    assert joined.index.name == "year" and joined.index[0] == 2020
 
 
 def test_flag_lagoon_shorelines_leaves_lines_far_from_points(straight_coast):

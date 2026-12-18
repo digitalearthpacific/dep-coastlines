@@ -5,12 +5,14 @@ import numpy as np
 import pandas as pd
 import pytest
 import rioxarray as rx
+import shapely
 import xarray as xr
+from coastlines.vector import points_on_line as dea_points_on_line
 from dask.distributed import Client
 from dep_tools.task import NoOutputError
 from fit_model import train
 from joblib import dump
-from shapely.geometry import LineString, Point, box
+from shapely.geometry import LineString, MultiLineString, Point, box
 
 from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import VECTOR_DATASET_ID
@@ -23,6 +25,8 @@ from dep_coastlines.vector import (
     calculate_rates_of_change,
     calculate_roc_stats,
     flag_areas_to_exclude,
+    join_regions,
+    points_on_line,
 )
 
 # A small island in the northwest corner of the test tile (see conftest.py).
@@ -107,6 +111,19 @@ def test_rates_of_change_points_lie_on_latest_coastline(
     ]
     distances = rates_of_change.distance(latest.union_all())
     assert distances.max() < 1
+
+
+def test_points_on_line_matches_dea(existing_coastlines):
+    """The faster points_on_line gives the same points as DEA Coastlines'."""
+    lines = existing_coastlines.set_index("year")
+    year = lines.index.max()
+
+    points = points_on_line(lines, year, distance=30)
+    expected = dea_points_on_line(lines, year, distance=30)
+
+    assert len(points) == len(expected) > 100
+    assert points.distance(expected.geometry).max() < 1e-6
+    assert points.crs == lines.crs
 
 
 def test_rates_of_change_points_are_30m_apart(rates_of_change):
@@ -353,3 +370,93 @@ def test_cleaner_raises_when_no_coastline(
     assert ocean[0].twndwi.notnull().any()
     with pytest.raises(NoOutputError):
         Cleaner(model_file=cleaner_model_file).process(ocean)
+
+
+def _lines(*geometries) -> gpd.GeoDataFrame:
+    """Shorelines for 2020, in a metre CRS."""
+    return gpd.GeoDataFrame(
+        dict(certainty="good"),
+        geometry=list(geometries),
+        index=pd.Index([2020] * len(geometries), name="year"),
+        crs=3832,
+    )
+
+
+def _regions(**boxes) -> gpd.GeoDataFrame:
+    """Regions named by side, each a box from x to x + 100 m."""
+    return gpd.GeoDataFrame(
+        dict(side=list(boxes)),
+        geometry=[box(x, -50, x + 100, 50) for x in boxes.values()],
+        crs=3832,
+    )
+
+
+def test_join_regions_splits_lines_into_one_feature_per_value():
+    lines = _lines(LineString([(0, 0), (400, 0)]))
+    regions = gpd.GeoDataFrame(
+        dict(side=["lagoon", "lagoon"]),
+        geometry=[box(50, -50, 150, 50), box(250, -50, 350, 50)],
+        crs=3832,
+    )
+
+    joined = join_regions(lines, regions, "side")
+
+    lengths = dict(zip(joined.side.fillna("none"), joined.length))
+    assert lengths == pytest.approx(dict(lagoon=200, none=200))
+    assert (joined.geom_type == "MultiLineString").all()
+    assert (joined.index == 2020).all() and joined.index.dtype == lines.index.dtype
+    assert (joined.certainty == "good").all() and joined.crs == lines.crs
+
+
+def test_join_regions_joins_parts_that_meet():
+    """Pieces cut from one line that meet end to end become one part again.
+    Unjoined, atoll shorelines held ten times as many parts as in 0.7.0.55."""
+    lines = _lines(
+        MultiLineString(
+            [[(0, 0), (100, 0)], [(100, 0), (200, 0)], [(300, 0), (400, 0)]]
+        )
+    )
+
+    joined = join_regions(lines, _regions(lagoon=1_000), "side")
+
+    assert len(joined) == 1
+    assert shapely.get_num_geometries(joined.geometry.iloc[0]) == 2
+    assert joined.length.iloc[0] == pytest.approx(300)
+
+
+def test_join_regions_keeps_overlapping_lines():
+    """The same stretch twice in one feature stays twice. geopandas' overlay
+    merged it, losing 0.8% of the length of Kiribati's shorelines."""
+    lines = _lines(
+        MultiLineString(
+            [[(0, 0), (200, 0)], [(100, 0), (200, 0)], [(200, 0), (300, 0)]]
+        )
+    )
+
+    joined = join_regions(lines, _regions(lagoon=50), "side")
+
+    assert joined.length.sum() == pytest.approx(lines.length.sum())
+
+
+def test_join_regions_drops_parts_of_zero_length():
+    """Joining can't keep a part of zero length, and a feature with only
+    such parts would otherwise break the rebuild of the features after it."""
+    lines = _lines(
+        LineString([(0, 0), (100, 0)]),
+        LineString([(150, 0), (150, 0)]),
+        LineString([(200, 0), (300, 0)]),
+    )
+
+    joined = join_regions(lines, _regions(lagoon=1_000), "side")
+
+    assert joined.length.to_numpy() == pytest.approx([100, 100])
+
+
+def test_join_regions_ignores_regions_lines_only_touch():
+    """A line that only touches a region at a point stays outside it."""
+    lines = _lines(LineString([(100, 50), (100, 200)]))
+
+    joined = join_regions(lines, _regions(lagoon=0), "side")
+
+    assert len(joined) == 1 and pd.isna(joined.side.iloc[0])
+    assert joined.length.iloc[0] == pytest.approx(150)

@@ -14,13 +14,14 @@ from typing import cast
 import fsspec
 import geohash
 import geopandas as gpd
+import numpy as np
+import shapely
 from coastlines.vector import (
     all_time_stats,
     annual_movements,
     calculate_regressions,
     certainty_masking,
     contour_certainty,
-    points_on_line,
     region_atttributes,
 )
 from dea_tools.spatial import subpixel_contours
@@ -311,6 +312,35 @@ def calculate_roc_stats(
     return ratesofchange
 
 
+def points_on_line(
+    gdf: gpd.GeoDataFrame, index, distance: int = 30
+) -> gpd.GeoDataFrame:
+    """Points every `distance` metres along the lines at `index`, joined into
+    one line.
+
+    Gives the same points as :func:`coastlines.vector.points_on_line`, which
+    measures each point from the start of the joined line. That took about
+    18 ms a point over all the Pacific's shorelines (39 minutes for the 1 km
+    hotspots). This finds each point's part first and measures only along it.
+
+    Args:
+        gdf: Lines, indexed by e.g. year.
+        index: The index value of the lines to use.
+        distance: The spacing of the points, in the units of the CRS.
+    """
+    line = gdf.loc[[index]].geometry.union_all()
+    parts = shapely.get_parts(line)
+    lengths = shapely.length(parts)
+    ends = np.cumsum(lengths)
+    distances = np.arange(0, int(line.length), distance)
+    # The part each distance falls in; one at the very end is on the last part
+    part = np.minimum(np.searchsorted(ends, distances, side="right"), len(parts) - 1)
+    points = shapely.line_interpolate_point(
+        parts[part], distances - (ends[part] - lengths[part])
+    )
+    return gpd.GeoDataFrame(geometry=points, crs=gdf.crs)
+
+
 def flag_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     """Mark features within the areas in data/areas_to_exclude.gpkg.
 
@@ -352,9 +382,17 @@ def join_regions(
     """Add `column` of the region each feature is in, splitting lines at
     region edges.
 
-    Like :func:`coastlines.vector.region_atttributes`, but keeps the type of
-    the index (e.g. an integer year).
+    Points are joined with :func:`coastlines.vector.region_atttributes`.
+    Lines are split into one multi-part line for each feature and region
+    value, plus one for the part outside every region (with `column` empty).
+    The index (e.g. an integer year) and the other columns are kept.
+
+    Lines aren't changed except where they are cut at region edges and
+    where parts that meet end to end in the same direction are joined (see
+    :func:`_join_pieces`).
     """
+    if features.geom_type.iloc[0] != "Point":
+        return _split_lines(features, regions, column)
     # rename_col must be given; its default renames the column to False
     joined = region_atttributes(
         features,
@@ -362,10 +400,85 @@ def join_regions(
         attribute_col=column,
         rename_col=column,  # pyright: ignore[reportArgumentType]
     )
-    # Its overlay of lines makes an integer index float
-    joined.index = joined.index.astype(features.index.dtype)
     # region_atttributes returns GeoDataFrames, but isn't annotated
     return cast(gpd.GeoDataFrame, joined)
+
+
+def _split_lines(
+    features: gpd.GeoDataFrame, regions: gpd.GeoDataFrame, column: str
+) -> gpd.GeoDataFrame:
+    """The lines of :func:`join_regions`.
+
+    Each part is cut only by the regions it crosses. geopandas' overlay also
+    cut every region by every line, which took an hour for Kiribati alone.
+    """
+    # Parts, numbered by the feature they come from
+    parts = features.geometry.reset_index(drop=True).explode()
+    rows = parts.index.to_numpy()
+    lines = parts.to_numpy()
+    areas = regions.geometry.to_numpy()
+    values = regions[column].to_numpy(dtype=object)
+
+    # Pieces inside each region a part crosses
+    line_index, area_index = shapely.STRtree(areas).query(lines, predicate="intersects")
+    inside = shapely.intersection(lines[line_index], areas[area_index])
+    # Pieces outside every region
+    outside = lines.copy()
+    by_line = np.argsort(line_index, kind="stable")
+    crossed_lines, starts = np.unique(line_index[by_line], return_index=True)
+    crossed_areas = np.split(area_index[by_line], starts[1:])
+    for line, crossed in zip(crossed_lines, crossed_areas):
+        outside[line] = shapely.difference(
+            lines[line], shapely.union_all(areas[crossed])
+        )
+
+    # Lines only: a part touching a region's edge gives a point
+    pieces, piece_index = shapely.get_parts(
+        np.concatenate([inside, outside]), return_index=True
+    )
+    piece_rows = np.concatenate([rows[line_index], rows])[piece_index]
+    piece_values = np.concatenate([values[area_index], np.full(len(lines), None)])
+    piece_values = piece_values[piece_index]
+    is_line = (shapely.get_type_id(pieces) == 1) & (shapely.length(pieces) > 0)
+    return _join_pieces(
+        features, pieces[is_line], piece_rows[is_line], piece_values[is_line], column
+    )
+
+
+def _join_pieces(
+    features: gpd.GeoDataFrame,
+    pieces: np.ndarray,
+    rows: np.ndarray,
+    values: np.ndarray,
+    column: str,
+) -> gpd.GeoDataFrame:
+    """One multi-part line for each feature (by position in `features`) and
+    value, with the feature's index and other columns, and the value as
+    `column`, in the features' order.
+
+    Parts that meet end to end, in the same direction, are joined into one
+    part. No vertices are added or moved, but where parts join their shared
+    end point appears once, and repeated points in a row are dropped.
+    """
+    # Number the groups in the features' order
+    by_row = np.argsort(rows, kind="stable")
+    keys = DataFrame(dict(row=rows[by_row], value=values[by_row]))
+    numbers = keys.groupby(["row", "value"], dropna=False, sort=False).ngroup()
+    # multilinestrings needs the pieces sorted by group
+    order = by_row[np.argsort(numbers.to_numpy(), kind="stable")]
+    group = np.sort(numbers.to_numpy(), kind="stable")
+    # Directed, so parts keep the direction they were traced in
+    merged = shapely.line_merge(
+        shapely.multilinestrings(pieces[order], indices=group), directed=True
+    )
+    # A group joined into one line comes back single-part; make every line
+    # multi-part again, so the layer has one geometry type
+    parts, line_index = shapely.get_parts(merged, return_index=True)
+    lines = shapely.multilinestrings(parts, indices=line_index)
+    # The first piece of each group gives its feature and value
+    first = order[np.r_[True, group[1:] != group[:-1]]] if len(group) else order
+    joined = features.iloc[rows[first]].assign(**{column: values[first]})
+    return cast(gpd.GeoDataFrame, joined.set_geometry(lines, crs=features.crs))
 
 
 def _load_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:

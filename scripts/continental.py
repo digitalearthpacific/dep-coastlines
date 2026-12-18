@@ -34,7 +34,6 @@ import rustac
 from coastlines.utils import configure_logging
 from coastlines.vector import (
     change_regress,
-    points_on_line,
     vector_schema,
 )
 from dep_tools.utils import shift_negative_longitudes
@@ -66,7 +65,11 @@ from dep_coastlines.lagoon_identification import (
     load_atolls,
 )
 from dep_coastlines.styles import STYLES_FILE, shoreline_styles
-from dep_coastlines.vector import calculate_roc_stats, flag_areas_to_exclude
+from dep_coastlines.vector import (
+    calculate_roc_stats,
+    flag_areas_to_exclude,
+    points_on_line,
+)
 
 
 def wms_fields(gdf):
