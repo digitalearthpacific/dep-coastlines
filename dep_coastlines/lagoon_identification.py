@@ -418,20 +418,33 @@ def _join_pieces(pieces: gpd.GeoDataFrame, keys: list[str]) -> gpd.GeoDataFrame:
     """One multi-part line for each group of `keys` (which may be empty),
     with the other columns and the index of its first piece.
 
-    The parts are collected as they are, so no vertices are added or moved.
+    Parts of a group that meet end to end, in the same direction, are joined
+    into one part. No vertices are added or moved.
     """
     parts = cast(gpd.GeoDataFrame, pieces.reset_index()).explode(ignore_index=True)
     parts = parts.loc[~parts.geometry.is_empty].reset_index(drop=True)
     group = parts.groupby(keys, dropna=False, sort=False).ngroup().to_numpy()
     # multilinestrings needs the parts sorted by group
     order = group.argsort(kind="stable")
-    lines = shapely.multilinestrings(
+    collected = shapely.multilinestrings(
         parts.geometry.to_numpy()[order], indices=group[order]
     )
+    lines = _join_touching(collected)
     # Groups are numbered in the order they first appear, as are these rows
     first = parts.loc[~pd.Series(group).duplicated().to_numpy()]
     joined = first.set_geometry(lines).set_index(pieces.index.names)
     return cast(gpd.GeoDataFrame, joined)
+
+
+def _join_touching(lines: np.ndarray) -> np.ndarray:
+    """Each multi-part line with its parts that meet end to end joined.
+
+    Directed, so parts keep the direction they were traced in. The result
+    stays multi-part, so the layer has a single geometry type.
+    """
+    merged = shapely.line_merge(lines, directed=True)
+    parts, line_index = shapely.get_parts(merged, return_index=True)
+    return cast(np.ndarray, shapely.multilinestrings(parts, indices=line_index))
 
 
 def _rim_gaps(islets: np.ndarray) -> np.ndarray:
