@@ -82,11 +82,16 @@ class StatusHandler(Handler):
             },
             **_outcome(status, details),
         )
-        obstore.put(
-            self._store,
-            status_path(self._itempath, task_id),
-            json.dumps(action).encode(),
-        )
+        # A failed write is reported, not raised, so it can't fail a task that
+        # finished or hide the error that a failed task is logging
+        try:
+            obstore.put(
+                self._store,
+                status_path(self._itempath, task_id),
+                json.dumps(action).encode(),
+            )
+        except Exception:
+            self.handleError(record)
 
 
 def status_store(itempath: S3ItemPath) -> ObjectStore:
