@@ -69,8 +69,9 @@ def aoi_raster() -> DataArray:
         FileNotFoundError: If the raster is not on S3.
     """
     _check_on_s3(remote_aoi_raster_path)
+    key = remote_aoi_raster_path.removeprefix(f"{config.BUCKET}/")
     raster = cast(
-        DataArray, rx.open_rasterio(f"s3://{remote_aoi_raster_path}", chunks=True)
+        DataArray, rx.open_rasterio(f"{config.HTTPS_PREFIX}/{key}", chunks=True)
     )
     # The raster is written without a nodata value. Setting it to 0 means
     # pixels outside the raster are filled as not land when reprojected,
