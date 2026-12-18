@@ -51,6 +51,7 @@ from skimage.draw import line
 from skimage.graph import MCP_Geometric
 from skimage.morphology import disk
 
+from dep_coastlines.certainty import set_certainty, split_lines_by_region
 from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import (
     HTTPS_PREFIX,
@@ -60,7 +61,6 @@ from dep_coastlines.config import (
     VECTOR_VERSION,
 )
 from dep_coastlines.grid import buffered_grid
-from dep_coastlines.vector import join_regions, set_certainty
 
 MCRMP_SERVER = "https://dataverse.ird.fr"
 """str: The Dataverse server the MCRMP atoll maps are downloaded from."""
@@ -164,7 +164,7 @@ def flag_lagoon_shorelines(
     shorelines = cast(
         gpd.GeoDataFrame, shorelines.drop(columns="side", errors="ignore")
     )
-    flagged = join_regions(shorelines, _side_zones(labelled), "side")
+    flagged = split_lines_by_region(shorelines, _side_zones(labelled), "side")
     return set_certainty(flagged, flagged.side.map(SIDE_CERTAINTY))
 
 

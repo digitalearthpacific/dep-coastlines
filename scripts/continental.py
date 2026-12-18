@@ -43,6 +43,7 @@ from shapely.geometry import LineString, MultiLineString
 from shapely.geometry.base import BaseGeometry
 from shapely.geometry.point import Point
 
+from dep_coastlines.certainty import flag_areas_to_exclude
 from dep_coastlines.common import (
     coastlineItemPath,
     continental_gpkg,
@@ -65,11 +66,7 @@ from dep_coastlines.lagoon_identification import (
     load_atolls,
 )
 from dep_coastlines.styles import STYLES_FILE, shoreline_styles
-from dep_coastlines.vector import (
-    calculate_roc_stats,
-    flag_areas_to_exclude,
-    points_on_line,
-)
+from dep_coastlines.vector import calculate_roc_stats, points_on_line
 
 
 def wms_fields(gdf):
