@@ -14,20 +14,21 @@ from typing import cast
 import fsspec
 import geohash
 import geopandas as gpd
+import numpy as np
+import shapely
 from coastlines.vector import (
     all_time_stats,
     annual_movements,
     calculate_regressions,
     certainty_masking,
     contour_certainty,
-    points_on_line,
     region_atttributes,
 )
 from dea_tools.spatial import subpixel_contours
 from dep_tools.processors import Processor
 from dep_tools.task import NoOutputError
 from joblib import load
-from pandas import DataFrame, Series
+from pandas import DataFrame
 from shapely import box
 from xarray import DataArray, Dataset
 
@@ -311,85 +312,29 @@ def calculate_roc_stats(
     return ratesofchange
 
 
-def flag_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    """Mark features within the areas in data/areas_to_exclude.gpkg.
+def points_on_line(
+    gdf: gpd.GeoDataFrame, index, distance: int = 30
+) -> gpd.GeoDataFrame:
+    """Points every `distance` metres along the lines at `index`, joined into
+    one line.
 
-    The areas are drawn by hand where coastlines are known to be wrong, such
-    as inland water or lava flows. Features in them get the area's reason
-    (e.g. "lava") as their "certainty", which replaces any earlier value.
-    Lines that cross the edge of an area are split there.
+    Gives the same points as :func:`coastlines.vector.points_on_line`, which
+    measures each point from the start of the joined line. That took about
+    18 ms a point over all the Pacific's shorelines (39 minutes for the 1 km
+    hotspots). This finds each point's part first and measures only along it.
 
     Args:
-        features: Coastlines or rates of change points, with a CRS. Lines
-            need a named index (e.g. "year"), which is kept.
-
-    Returns:
-        The features with "certainty" set within the areas.
+        gdf: Lines, indexed by e.g. year.
+        index: The index value of the lines to use.
+        distance: The spacing of the points, in the units of the CRS.
     """
-    # An empty frame has no bounds to load areas for
-    if features.empty:
-        return features
-    areas = _load_areas_to_exclude(features)
-    if areas.empty:
-        return features
-
-    flagged = join_regions(features, areas, "reason")
-    flagged = set_certainty(flagged, flagged.reason)
-    return cast(gpd.GeoDataFrame, flagged.drop(columns="reason"))
-
-
-def set_certainty(features: gpd.GeoDataFrame, labels: Series) -> gpd.GeoDataFrame:
-    """Set "certainty" to `labels` wherever they aren't empty, replacing any
-    earlier value. `labels` is matched to `features` by position."""
-    has_label = labels.notna().to_numpy()
-    features.loc[has_label, "certainty"] = labels.to_numpy()[has_label]
-    return features
-
-
-def join_regions(
-    features: gpd.GeoDataFrame, regions: gpd.GeoDataFrame, column: str
-) -> gpd.GeoDataFrame:
-    """Add `column` of the region each feature is in, splitting lines at
-    region edges.
-
-    Like :func:`coastlines.vector.region_atttributes`, but keeps the type of
-    the index (e.g. an integer year).
-    """
-    # rename_col must be given; its default renames the column to False
-    joined = region_atttributes(
-        features,
-        regions,
-        attribute_col=column,
-        rename_col=column,  # pyright: ignore[reportArgumentType]
-    )
-    # Its overlay of lines makes an integer index float
-    joined.index = joined.index.astype(features.index.dtype)
-    # region_atttributes returns GeoDataFrames, but isn't annotated
-    return cast(gpd.GeoDataFrame, joined)
-
-
-def _load_areas_to_exclude(features: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    """Load the areas to exclude that overlap the bounds of `features`."""
-    assert features.crs is not None
-    # Relative to the repository, so this works from any directory
-    areas_file = Path(__file__).parents[1] / "data" / "areas_to_exclude.gpkg"
-    # The bounding box is reprojected to the file's CRS by geopandas
-    areas = gpd.read_file(areas_file, bbox=features, columns=["reason"])
-    _check_areas_to_exclude(areas)
-    return areas.to_crs(features.crs)
-
-
-def _check_areas_to_exclude(areas: gpd.GeoDataFrame) -> None:
-    """Raise an error for areas that would be missed or counted twice.
-
-    Raises:
-        ValueError: If an area has no reason, or areas overlap or touch.
-    """
-    if (areas.reason.isna() | (areas.reason.str.strip() == "")).any():
-        raise ValueError("every area in areas_to_exclude.gpkg needs a reason")
-    # Each area intersects itself, so any more matches are overlaps or touches
-    if len(areas.sjoin(areas, predicate="intersects")) > len(areas):
-        raise ValueError(
-            "areas in areas_to_exclude.gpkg overlap or touch; features in "
-            "both would be duplicated"
-        )
+    line = gdf.loc[[index]].geometry.union_all()
+    parts = shapely.get_parts(line)
+    lengths = shapely.length(parts)
+    ends = np.cumsum(lengths)
+    starts = ends - lengths
+    distances = np.arange(0, int(line.length), distance)
+    # The part each distance falls in; one at the very end is on the last part
+    part = np.minimum(np.searchsorted(ends, distances, side="right"), len(parts) - 1)
+    points = shapely.line_interpolate_point(parts[part], distances - starts[part])
+    return gpd.GeoDataFrame(geometry=points, crs=gdf.crs)

@@ -67,6 +67,15 @@ class StatusHandler(Handler):
         self._start_time = _now()
 
     def emit(self, record: LogRecord) -> None:
+        # A failure is reported, not raised, so it can't fail a task that
+        # finished or hide the error that a failed task is logging
+        try:
+            self._write_status(record)
+        except Exception:
+            self.handleError(record)
+
+    def _write_status(self, record: LogRecord) -> None:
+        """Write the status in `record`, if it holds one."""
         if not isinstance(record.msg, list):
             return
         task_id, status, *details = record.msg

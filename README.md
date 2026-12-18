@@ -39,6 +39,20 @@ writeup is in process.
   [ODbL](https://opendatacommons.org/licenses/odbl/)) via
   [Overture Maps](https://overturemaps.org). See `_osm_land_additions` in
   `dep_coastlines/grid.py`.
+- **Land to add during cleaning**: hand-drawn polygons of land the GADM land
+  raster is missing, such as newly formed islands, in
+  `data/land_areas_to_add.gpkg`. They are marked as land when each tile's
+  coastlines are made, so changes take effect at the next coastlines run.
+- **Atoll maps**, used to find shorelines and rates of change points that face
+  an atoll lagoon, where the tide model is less accurate: the MCRMP "Atolls
+  of the World" maps (Andréfouët et al. 2023) from IRD's DataSuds
+  ([Atolls of Pacific Ocean](https://doi.org/10.23708/OS20O0) and
+  [Atolls of France](https://doi.org/10.23708/LHTEVZ), version 1.1,
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)).
+  The continental step downloads them to `data/mcrmp/` if they aren't there
+  already. Features facing a lagoon get the certainty `lagoon side`, and
+  those whose side can't be told get `unclear side` (see
+  `dep_coastlines/lagoon_identification.py`).
 - **Exclusive economic zones**, used to label each feature with its country
   or territory: the [Marine Regions](https://www.marineregions.org) EEZ
   boundaries from the Flanders Marine Institute
@@ -49,8 +63,8 @@ writeup is in process.
 - **Areas to exclude**: drawn by the project team where coastlines are
   known to be wrong (e.g. inland water, lava flows), in
   `data/areas_to_exclude.gpkg`. Shorelines and rates of change points in
-  them get the area's reason (e.g. `lava`) as their certainty. Changes take effect
-  at the next continental run.
+  them get the area's reason (e.g. `lava`) as their certainty, replacing any
+  lagoon side certainty. Changes take effect at the next continental run.
 
 ### Validation data
 
@@ -79,7 +93,8 @@ except the last:
 2. **Coastlines** (`scripts/create_coastlines.py`): masks remaining cloud
    with a fitted model, traces a shoreline for each year, and measures rates
    of change along it.
-3. **Continental** (`scripts/continental.py`): merges all tiles, adds
+3. **Continental** (`scripts/continental.py`): merges all tiles, flags
+   features that face atoll lagoons or fall in areas to exclude, adds
    hotspots, builds map tiles, and uploads the result.
 
 Each stage runs as an Argo Workflow in `.argo/`. Two steps (building the grid and
@@ -96,8 +111,9 @@ Processing is run via Argo. You will need:
 Argo uses the Docker image `ghcr.io/digitalearthpacific/dep-coastlines`.
 It is built on each push to `main` and for each tag, tagged
 with `git describe --tags`. Pass that tag as the `image-tag` parameter. The
-image holds the code, `dep_coastlines/config.py` and the tide model data, so
-**rebuild the image after any change to `config.py`**.
+image holds the code, `dep_coastlines/config.py`, the tide model data,
+`data/land_areas_to_add.gpkg` and `data/areas_to_exclude.gpkg`, so
+**rebuild the image after any change to these files**.
 
 ## Where the settings live
 
@@ -109,8 +125,8 @@ the full version.
 
 | Change | Bump | What runs again |
 |--------|------|-----------------|
-| A coastline or continental fix, new cloud model training points, or a new year | Patch, e.g. `0.9.0` → `0.9.1` | Cloud model, coastlines and continental (and recent mosaics for a new year) |
-| The mosaic method, land areas or tide model | Minor, e.g. `0.9.1` → `0.10.0` | Everything, from the grid on |
+| A coastline or continental fix, new cloud model training points, new land to add during cleaning, or a new year | Patch, e.g. `0.9.0` → `0.9.1` | Cloud model, coastlines and continental (and recent mosaics for a new year) |
+| The mosaic method, the grid's land areas (`_osm_land_additions`) or tide model | Minor, e.g. `0.9.1` → `0.10.0` | Everything, from the grid on |
 
 The years are set by `MOSAIC_DATETIME` (the full period of mosaics, e.g.
 `1999/2025`) and `VECTOR_START_YEAR` / `VECTOR_END_YEAR` (the years of

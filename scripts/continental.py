@@ -34,7 +34,6 @@ import rustac
 from coastlines.utils import configure_logging
 from coastlines.vector import (
     change_regress,
-    points_on_line,
     vector_schema,
 )
 from dep_tools.utils import shift_negative_longitudes
@@ -44,6 +43,7 @@ from shapely.geometry import LineString, MultiLineString
 from shapely.geometry.base import BaseGeometry
 from shapely.geometry.point import Point
 
+from dep_coastlines.certainty import flag_areas_to_exclude
 from dep_coastlines.common import (
     coastlineItemPath,
     continental_gpkg,
@@ -66,7 +66,7 @@ from dep_coastlines.lagoon_identification import (
     load_atolls,
 )
 from dep_coastlines.styles import STYLES_FILE, shoreline_styles
-from dep_coastlines.vector import calculate_roc_stats, flag_areas_to_exclude
+from dep_coastlines.vector import calculate_roc_stats, points_on_line
 
 
 def wms_fields(gdf):
@@ -125,8 +125,7 @@ def wms_fields(gdf):
     is_flag=True,
     default=False,
     help="Skip the slow S3 merge steps for shorelines and rates of "
-    "change. Assumes the GeoPackage already contains these layers "
-    "from a previous run.",
+    "change. Assumes a previous run on this machine merged them.",
 )
 @click.option(
     "--hotspots/--no-hotspots",
@@ -199,6 +198,11 @@ def continental_cli(
     # Output path for geopackage and zipped shapefiles
     OUTPUT_GPKG = continental_gpkg(continental_version)
     OUTPUT_SHPS = OUTPUT_GPKG.with_suffix(".shp.zip")
+    # The merged shorelines before they are flagged, so a --skip-merge rerun
+    # flags them afresh. Kept outside output_dir, which is uploaded.
+    MERGED_SHORELINES_GPKG = Path(
+        f"data/interim/continental/{continental_version}/shorelines_merged.gpkg"
+    )
 
     #################
     # Merge vectors #
@@ -250,28 +254,23 @@ def continental_cli(
         if OUTPUT_SHPS.exists():
             OUTPUT_SHPS.unlink()
 
-        # Combine annual shorelines into a single continental layer
-        from tempfile import NamedTemporaryFile
-
-        TMP_GPKG = NamedTemporaryFile(suffix=".gpkg").name
+        # Combine annual shorelines into a single continental layer. They
+        # are sorted by year when written to the output.
+        MERGED_SHORELINES_GPKG.parent.mkdir(exist_ok=True, parents=True)
         os.system(
             f"ogrmerge.py -o "
-            f"{TMP_GPKG} {shoreline_paths} "
+            f"{MERGED_SHORELINES_GPKG} {shoreline_paths} "
             f"-single -overwrite_ds -t_srs epsg:3832 "
             f"-nln shorelines_annual"
         )
-        os.system(
-            f"ogr2ogr {OUTPUT_GPKG} {TMP_GPKG} "
-            f"-dialect sqlite -nln shorelines_annual "
-            f'-sql "select * from shorelines_annual order by year"'
-        )
         log.info("Merging annual shorelines complete")
 
-        # Combine rates of change stats points into single continental layer
+        # Combine rates of change stats points into single continental layer.
+        # This starts a new GeoPackage; the shorelines are added once flagged.
         os.system(
             f"ogrmerge.py "
             f"-o {OUTPUT_GPKG} {ratesofchange_paths} "
-            f"-single -update -t_srs epsg:3832 "
+            f"-single -overwrite_ds -t_srs epsg:3832 "
             f"-nln rates_of_change"
         )
         log.info("Merging rates of change points complete")
@@ -301,7 +300,10 @@ def continental_cli(
         )
 
         shorelines_gdf = gpd.read_file(
-            OUTPUT_GPKG, layer="shorelines_annual", engine="pyogrio", use_arrow=True
+            MERGED_SHORELINES_GPKG,
+            layer="shorelines_annual",
+            engine="pyogrio",
+            use_arrow=True,
         ).set_index("year")
 
     except (DataSourceError, ValueError):
@@ -318,12 +320,12 @@ def continental_cli(
     shorelines_gdf = flag_areas_to_exclude(shorelines_gdf)
 
     # Save the flags (and the statistics) to the GeoPackage, which (and the
-    # tiles made from it) otherwise has only the merged tile features
+    # tiles made from it) otherwise has only the merged rates of change
     ratesofchange_gdf.to_file(
         OUTPUT_GPKG, layer="rates_of_change", engine="pyogrio", use_arrow=True
     )
-    # Sorted by year, as the merge writes them
-    shorelines_gdf.sort_index().to_file(
+    # Sorted by year, keeping the merged order within each year
+    shorelines_gdf.sort_index(kind="stable").to_file(
         OUTPUT_GPKG, layer="shorelines_annual", engine="pyogrio", use_arrow=True
     )
 

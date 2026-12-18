@@ -4,7 +4,7 @@ from logging import INFO, Logger
 import obstore
 import pandas as pd
 import pytest
-from obstore.store import MemoryStore
+from obstore.store import LocalStore, MemoryStore
 
 from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.task_status import (
@@ -87,6 +87,17 @@ def test_error_without_a_message_is_described_by_its_type(store, itempath, logge
 def test_progress_messages_are_not_statuses(store, itempath, logger):
     logger.info("Preparing to load data")
     assert read_statuses(store, itempath, [TILE]).empty
+
+
+def test_a_status_that_cant_be_written_does_not_raise(itempath, tmp_path, capsys):
+    # A store under a file can't have files written to it
+    (tmp_path / "not_a_folder").touch()
+    store = LocalStore(tmp_path / "not_a_folder", mkdir=False)
+    logger = Logger("coastlines/interim/mosaic", level=INFO)
+    logger.addHandler(StatusHandler(store, itempath))
+    logger.error([TILE, "error", "the real error"])
+    # Reported to stderr as logging handlers do, not raised
+    assert "Logging error" in capsys.readouterr().err
 
 
 def test_changing_the_itempath_time_does_not_move_the_status(store, itempath, logger):
