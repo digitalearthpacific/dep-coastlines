@@ -14,8 +14,10 @@ RUN apt-get update && apt-get install -y \
     && apt-get autoremove \
     && rm -rf /var/lib/{apt,dpkg,cache,log}
 
-# Install tippecanoe, needed for creating pmtiles file for tileserver
-RUN git clone https://github.com/mapbox/tippecanoe.git \
+# Install tippecanoe, needed for creating pmtiles file for tileserver.
+# The Felt fork is used: the archived mapbox version writes MBTiles only,
+# whatever the output file's extension.
+RUN git clone --depth 1 --branch 2.79.0 https://github.com/felt/tippecanoe.git \
   && cd tippecanoe \
   && make -j \
   && make install
