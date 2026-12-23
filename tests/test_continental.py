@@ -10,7 +10,6 @@ from dep_coastlines.config import (
     HTTPS_PREFIX,
     VECTOR_DATASET_ID,
     VECTOR_DATETIME,
-    VECTOR_VERSION,
 )
 from dep_coastlines.grid import grid_is_built
 
@@ -49,7 +48,8 @@ def test_shift_line_longitudes_matches_dep_tools_without_empty_parts():
     parts, the result is the same as before."""
     if not grid_is_built():
         pytest.skip("the analysis grid is not built on S3")
-    itempath = coastlineItemPath(VECTOR_DATASET_ID, VECTOR_VERSION, VECTOR_DATETIME)
+    # A version whose coastlines are on S3; VECTOR_VERSION may not be run yet
+    itempath = coastlineItemPath(VECTOR_DATASET_ID, "0.9.0", VECTOR_DATETIME)
     # dep_tools types the tile id as a 1-tuple
     tile_path = itempath.stac_path((66, 21))  # pyright: ignore[reportArgumentType]
     item = Item.from_file(f"{HTTPS_PREFIX}/{tile_path}")

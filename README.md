@@ -48,9 +48,10 @@ writeup is in process.
   of the World" maps (Andréfouët et al. 2023) from IRD's DataSuds
   ([Atolls of Pacific Ocean](https://doi.org/10.23708/OS20O0) and
   [Atolls of France](https://doi.org/10.23708/LHTEVZ), version 1.1,
-  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)).
-  The continental step downloads them to `data/mcrmp/` if they aren't there
-  already. Features facing a lagoon get the certainty `lagoon side`, and
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)),
+  read by the continental step from a GeoParquet copy on
+  [Source Cooperative](https://source.coop/numbersandstrings/mcrmp-atolls).
+  Features facing a lagoon get the certainty `lagoon side`, and
   those whose side can't be told get `unclear side` (see
   `dep_coastlines/lagoon_identification.py`).
 - **Exclusive economic zones**, used to label each feature with its country

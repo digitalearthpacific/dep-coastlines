@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import geopandas as gpd
 import numpy as np
 import pandas as pd
@@ -22,7 +20,6 @@ from dep_coastlines.lagoon_identification import (
     _median_water_index,
     _side_zones,
     _tile_item,
-    download_mcrmp,
     flag_lagoon_shorelines,
     flag_lagoon_side,
     label_atoll,
@@ -36,17 +33,11 @@ UTM = 32701
 
 
 @pytest.fixture(scope="module")
-def mcrmp_dir(tmp_path_factory) -> Path:
-    """Tokelau (3 atolls) and Clipperton (outside the grid), downloaded from
-    MCRMP."""
-    output_dir = tmp_path_factory.mktemp("mcrmp")
-    download_mcrmp(output_dir, ["Tokelau", "France (Clipperton)"])
-    return output_dir
-
-
-@pytest.fixture(scope="module")
-def atolls(mcrmp_dir) -> gpd.GeoDataFrame:
-    return load_atolls(mcrmp_dir)
+def atolls() -> gpd.GeoDataFrame:
+    """Tokelau (3 atolls) and Clipperton (outside the grid)."""
+    return load_atolls(
+        ["tokelau-atafu", "tokelau-fakaofo", "tokelau-nukunonu", "france-clipperton"]
+    )
 
 
 @pytest.fixture(scope="module")
@@ -92,25 +83,6 @@ def atafu_sides(islet_shore_points, atafu, atafu_water_index) -> np.ndarray:
     return label_atoll(islet_shore_points, atafu, atafu_water_index)
 
 
-def test_download_mcrmp_unpacks_one_folder_per_country(mcrmp_dir):
-    assert sorted(path.name for path in mcrmp_dir.iterdir()) == [
-        "France (Clipperton)-1",
-        "Tokelau-3",
-    ]
-
-
-def test_download_mcrmp_skips_countries_on_disk(mcrmp_dir):
-    before = sorted(mcrmp_dir.rglob("*"))
-    download_mcrmp(mcrmp_dir, ["Tokelau"])
-    assert sorted(mcrmp_dir.rglob("*")) == before
-
-
-def test_download_mcrmp_rejects_unknown_countries(tmp_path):
-    with pytest.raises(ValueError, match="Atlantis"):
-        download_mcrmp(tmp_path, ["Atlantis"])
-    assert not any(tmp_path.iterdir())
-
-
 def test_load_atolls_gives_every_part_of_each_atoll(atolls):
     parts = atolls.loc[atolls.atoll.str.startswith("Tokelau")]
     assert parts.groupby("atoll").part.apply(sorted).to_dict() == {
@@ -119,9 +91,19 @@ def test_load_atolls_gives_every_part_of_each_atoll(atolls):
     }
 
 
-def test_load_atolls_needs_a_download(tmp_path):
-    with pytest.raises(FileNotFoundError, match="download_mcrmp"):
-        load_atolls(tmp_path)
+def test_load_atolls_names_atolls_by_their_original_file(atolls):
+    assert sorted(atolls.atoll.unique()) == [
+        "France (Clipperton)-1/Clipperton_Clipperton_2020",
+        *(
+            f"Tokelau-3/tokelau_{name}_2020"
+            for name in ["atafu", "fakaofo", "nukunonu"]
+        ),
+    ]
+
+
+def test_load_atolls_rejects_unknown_atolls():
+    with pytest.raises(ValueError, match="atlantis"):
+        load_atolls(["atlantis"])
 
 
 def test_label_atoll_labels_clear_cases(atafu_sides, islet_shore_points, atafu):
@@ -159,7 +141,9 @@ def test_median_water_index_takes_tiles_with_different_years():
     if not grid_is_built():
         pytest.skip("the analysis grid is not built on S3")
     # The tile with more years first, as that order failed
-    more_years, fewer_years = _tile_item((27, 50)), _tile_item((27, 51))
+    # A version whose coastlines are on S3; VECTOR_VERSION may not be run yet
+    more_years = _tile_item((27, 50), version="0.9.0")
+    fewer_years = _tile_item((27, 51), version="0.9.0")
     assert more_years is not None and fewer_years is not None
     items = [more_years, fewer_years]
     band_counts = [
