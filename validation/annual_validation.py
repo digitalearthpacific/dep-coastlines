@@ -1,42 +1,49 @@
 from pathlib import Path
 
-from coastlines.validation import generate_transects
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+from coastlines.validation import generate_transects
 from rasterio.enums import Resampling
-from shapely.geometry import Point, MultiPoint
-from shapely import Geometry
-from shapely.geometry import LineString
+from shapely import line_merge
+from shapely.geometry import LineString, MultiPoint, Point
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points
-
-from util import load_coastlines, load_coastlines_raster_for_geometry
+from util import (
+    ANNUAL_LINES_OF_DIFFERENCE_FILE,
+    S2_VALIDATION_LINES_FILE,
+    VALIDATION_LINES_DIR,
+    load_coastlines,
+    load_coastlines_raster_for_geometry,
+)
 
 
 def load_validation_data():
     files = [
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/21Apr2025/guam_vivid_2022_30cm_SK.gpkg",
+            "path": VALIDATION_LINES_DIR / "guam_vivid_2022_30cm_SK.gpkg",
             # TODO: Get year from metadata (may differ from date of release)
             "year": 2022,
         },
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/17Mar2025/american_samoa_vivid_2022_30cm_lines_KR.gpkg",
+            "path": VALIDATION_LINES_DIR
+            / "american_samoa_vivid_2022_30cm_lines_KR.gpkg",
             "year": 2022,
         },
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/17Mar2025/american_samoa_vivid_2022_30cm_mw.gpkg",
+            "path": VALIDATION_LINES_DIR / "american_samoa_vivid_2022_30cm_mw.gpkg",
             "year": 2022,
         },
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/17Mar2025/cnmi_vivid_2022_30cm_ELB_110325.gpkg",
+            "path": VALIDATION_LINES_DIR / "cnmi_vivid_2022_30cm_ELB_110325.gpkg",
             "year": 2022,
         },
         {
-            "path": "data/validation/validation_lines/nrcs_ortho/marshall_islands_vivid_2023_30cm_Jesse.gpkg",
+            "path": VALIDATION_LINES_DIR
+            / "marshall_islands_vivid_2023_30cm_Jesse.gpkg",
             "year": 2023,
         },
-        {"path": "data/validation/validation_lines/WV12DEC13015047.gpkg", "year": 2012},
+        {"path": VALIDATION_LINES_DIR / "WV12DEC13015047.gpkg", "year": 2012},
     ]
     validation_lines = pd.concat(
         [
@@ -47,7 +54,7 @@ def load_validation_data():
         ]
     ).to_crs(3832)
 
-    s2_validation_lines = gpd.read_file("data/validation/s2_validation_lines_2.gpkg")
+    s2_validation_lines = gpd.read_file(S2_VALIDATION_LINES_FILE)
     return pd.concat([validation_lines, s2_validation_lines])
 
 
@@ -56,55 +63,26 @@ def shortest_line_from_lines_to_point(point, lines):
 
 
 def line_along_transect(
-    transect: Geometry, coastlines: Geometry, validation_lines: Geometry
+    transect: BaseGeometry, coastlines: BaseGeometry, validation_lines: BaseGeometry
 ):
     coastlines_on_transect = transect.intersection(coastlines)
     validation_lines_on_transect = transect.intersection(validation_lines)
 
-    if coastlines_on_transect.is_empty or validation_lines_on_transect.is_empty:
+    intersections = [coastlines_on_transect, validation_lines_on_transect]
+    # Empty, or another geometry type (e.g. a transect running along a line)
+    if any(
+        geometry.is_empty or not isinstance(geometry, (Point, MultiPoint))
+        for geometry in intersections
+    ):
         return LineString()
 
-    if isinstance(coastlines_on_transect, Point) and isinstance(
-        validation_lines_on_transect, Point
-    ):
-        coastline_point = coastlines_on_transect
-        validation_point = validation_lines_on_transect
-
-    if isinstance(coastlines_on_transect, MultiPoint) or isinstance(
-        validation_lines_on_transect, MultiPoint
-    ):
-        coastlines_points = (
-            [coastlines_on_transect]
-            if isinstance(coastlines_on_transect, Point)
-            else coastlines_on_transect.geoms
-        )
-
-        validation_lines_points = (
-            [validation_lines_on_transect]
-            if isinstance(validation_lines_on_transect, Point)
-            else validation_lines_on_transect.geoms
-        )
-
-        index_of_closest_pair = np.argmin(
-            [
-                cp.distance(vp)
-                for cp in coastlines_points
-                for vp in validation_lines_points
-            ]
-        )
-        coastline_point = coastlines_points[
-            index_of_closest_pair // len(validation_lines_points)
-        ]
-        validation_point = validation_lines_points[
-            index_of_closest_pair % len(validation_lines_points)
-        ]
-
-    return LineString([coastline_point, validation_point])
+    return LineString(nearest_points(*intersections))
 
 
 def generate_lines_of_difference(validation_lines, coastlines):
     print(validation_lines.set_id.iloc[0])
-    coastlines_geom = coastlines.geometry.union_all()
+    # Join touching pieces, so transects aren't dropped where one piece ends
+    coastlines_geom = line_merge(coastlines.geometry.union_all())
     transects = generate_transects(coastlines_geom, interval=30)
     lines = gpd.GeoDataFrame(
         geometry=transects.apply(
@@ -147,15 +125,18 @@ def generate_lines_of_difference(validation_lines, coastlines):
 def main():
     validation_lines = load_validation_data()
     all_lines = (
+        # pandas 3 drops the grouping columns from each group; add them back
         validation_lines.groupby(["set_id", "year"]).apply(
-            lambda set: generate_lines_of_difference(
-                set, load_coastlines(set, year=set.year.iloc[0], use_next_gen=True)
+            lambda lines: generate_lines_of_difference(
+                lines.assign(set_id=lines.name[0], year=lines.name[1]),
+                load_coastlines(lines, year=lines.name[1]),
             )
         )
         # add set_id back as a column
         .reset_index()
     )
-    output_file = "data/validation/annual_lines_of_difference.gpkg"
+    output_file = ANNUAL_LINES_OF_DIFFERENCE_FILE
+    output_file.parent.mkdir(parents=True, exist_ok=True)
     all_lines.to_file(output_file)
 
 

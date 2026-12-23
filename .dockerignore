@@ -4,5 +4,7 @@ data
 !data/tide_data_urls.txt
 # and the land additions are read at runtime by load_land_additions
 !data/land_areas_to_add.gpkg
+# and the exclusion areas are read at runtime by flag_areas_to_exclude
+!data/areas_to_exclude.gpkg
 notebooks
 *.tif

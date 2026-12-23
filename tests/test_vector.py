@@ -1,0 +1,239 @@
+from pathlib import Path
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import pytest
+import xarray as xr
+from coastlines.vector import points_on_line as dea_points_on_line
+from dask.distributed import Client
+from dep_tools.task import NoOutputError
+from fit_model import train
+from joblib import dump
+
+from dep_coastlines.grid import grid_is_built
+from dep_coastlines.io import MultiyearMosaicLoader
+from dep_coastlines.vector import (
+    Cleaner,
+    add_attributes,
+    calculate_rates_of_change,
+    calculate_roc_stats,
+    points_on_line,
+)
+
+# A sample of real training data, shared with the cloud model tests
+CLOUD_MODEL_TRAINING_DATA = (
+    Path(__file__).parent / "fixtures" / "cloud_model_training_data.csv"
+)
+# A small island in the northwest corner of the test tile, in pixels of the
+# tile's 30 m grid. WINDOW_BOUNDS in conftest.py is the same area in its CRS.
+PIXEL_WINDOW = dict(x=slice(0, 350), y=slice(0, 600))
+
+
+# Fixtures
+@pytest.fixture(scope="module")
+def rates_of_change(existing_coastlines, existing_water_index) -> gpd.GeoDataFrame:
+    return calculate_rates_of_change(
+        contours=existing_coastlines.copy(),
+        water_index=existing_water_index.copy(),
+        water_index_name="twndwi",
+    )
+
+
+# calculate_rates_of_change
+def test_rates_of_change_has_distance_for_every_year(
+    rates_of_change, existing_coastlines
+):
+    years = existing_coastlines.year.unique()
+    expected = {f"dist_{year}" for year in years}
+    assert len(rates_of_change) > 0
+    assert expected <= set(rates_of_change.columns)
+
+
+def test_rates_of_change_adds_regression_and_angle_columns(rates_of_change):
+    expected = {"rate_time", "sig_time", "se_time", "outl_time", "angle_mean"}
+    assert expected <= set(rates_of_change.columns)
+
+
+def test_rates_of_change_points_lie_on_latest_coastline(
+    rates_of_change, existing_coastlines
+):
+    latest = existing_coastlines.loc[
+        existing_coastlines.year == existing_coastlines.year.max()
+    ]
+    distances = rates_of_change.distance(latest.union_all())
+    assert distances.max() < 1
+
+
+def test_points_on_line_matches_dea(existing_coastlines):
+    """The faster points_on_line gives the same points as DEA Coastlines'."""
+    lines = existing_coastlines.set_index("year")
+    year = lines.index.max()
+
+    points = points_on_line(lines, year, distance=30)
+    expected = dea_points_on_line(lines, year, distance=30)
+
+    assert len(points) == len(expected) > 100
+    assert points.distance(expected.geometry).max() < 1e-6
+    assert points.crs == lines.crs
+
+
+def test_rates_of_change_points_are_30m_apart(rates_of_change):
+    nearest = rates_of_change.sjoin_nearest(
+        rates_of_change, exclusive=True, distance_col="spacing"
+    )
+    assert nearest.spacing.median() == pytest.approx(30, abs=1)
+
+
+def test_rates_of_change_index_is_unique_geohash(rates_of_change):
+    assert rates_of_change.index.name == "uid"
+    assert rates_of_change.index.is_unique
+    assert (rates_of_change.index.str.len() == 10).all()
+
+
+def test_rates_of_change_accepts_string_years(
+    existing_coastlines, existing_water_index, rates_of_change
+):
+    coastlines = existing_coastlines.copy()
+    coastlines["year"] = coastlines.year.astype(str)
+    output = calculate_rates_of_change(
+        contours=coastlines,
+        water_index=existing_water_index.copy(),
+        water_index_name="twndwi",
+    )
+    assert output.index.equals(rates_of_change.index)
+
+
+@pytest.mark.xfail(strict=True, reason="changes the year type of the input")
+def test_rates_of_change_does_not_change_inputs(
+    existing_coastlines, existing_water_index
+):
+    coastlines = existing_coastlines.copy()
+    water_index = existing_water_index.copy()
+    calculate_rates_of_change(
+        contours=coastlines, water_index=water_index, water_index_name="twndwi"
+    )
+    assert coastlines.year.dtype == existing_coastlines.year.dtype
+    assert water_index.year.dtype == existing_water_index.year.dtype
+
+
+# calculate_roc_stats
+@pytest.mark.parametrize(
+    "point, expected_certainty",
+    [
+        (dict(), "good"),
+        (dict(rate_time=-250), "extreme value (> 200 m)"),
+        (dict(angle_std=45), "high angular variability"),
+        # Later rules take priority over earlier ones
+        (dict(rate_time=250, angle_std=45), "high angular variability"),
+        (dict(missing_years=5), "good"),
+        (dict(missing_years=6), "insufficient observations"),
+        (dict(angle_std=45, missing_years=6), "insufficient observations"),
+    ],
+)
+def test_roc_stats_certainty(point, expected_certainty):
+    # Twenty years of data, of which 15 must be valid
+    years = range(2000, 2020)
+    missing_years = years[: point.get("missing_years", 0)]
+    distances = {
+        f"dist_{year}": [np.nan if year in missing_years else 1.0] for year in years
+    }
+    ratesofchange = pd.DataFrame(
+        distances
+        | dict(rate_time=[point.get("rate_time", 1)])
+        | dict(angle_std=[point.get("angle_std", 0)])
+        # Missing years are always listed as outliers by calculate_regressions
+        | dict(outl_time=[" ".join(str(year) for year in missing_years)])
+    )
+    output = calculate_roc_stats(ratesofchange, initial_year=2000)
+    assert output.certainty.iloc[0] == expected_certainty
+
+
+# add_attributes
+def test_add_attributes_adds_eez_territory(existing_coastlines, existing_roc_points):
+    coastlines, roc_points = add_attributes(
+        existing_coastlines.drop(columns="eez_territory"),
+        existing_roc_points.drop(columns="eez_territory").set_index("uid"),
+    )
+    assert (coastlines.eez_territory == "FJI").all()
+    assert (roc_points.eez_territory == "FJI").all()
+    assert coastlines.index.name == "year"
+
+
+# Cleaner
+@pytest.fixture(scope="module")
+def cleaner_model_file(tmp_path_factory):
+    # Fitted from a sample of real training data, so no saved model is needed
+    model_file = tmp_path_factory.mktemp("cloud_model") / "cloud_model.joblib"
+    dump(train(pd.read_csv(CLOUD_MODEL_TRAINING_DATA)), model_file)
+    return model_file
+
+
+@pytest.fixture(scope="module")
+def tile_mosaics(tile_area, existing_mosaic_version) -> list[xr.Dataset]:
+    # The analysis grid's AOI raster is needed to find land, and is only
+    # available once built for the current grid version.
+    if not grid_is_built():
+        pytest.skip("the analysis grid is not built on S3")
+    loader = MultiyearMosaicLoader(2019, 2023, version=existing_mosaic_version)
+    output = loader.load(tile_area)
+    assert isinstance(output, list)
+    return output
+
+
+@pytest.fixture(scope="module")
+def mosaics(tile_mosaics) -> list[xr.Dataset]:
+    # Loaded once, since more than one test processes them
+    return [mosaic.isel(PIXEL_WINDOW).compute() for mosaic in tile_mosaics]
+
+
+@pytest.fixture(scope="module")
+def dask_client():
+    # The cloud model predicts using a Dask client
+    with Client(processes=False) as client:
+        yield client
+
+
+@pytest.fixture(scope="module")
+def cleaner_output(dask_client, mosaics, cleaner_model_file):
+    return Cleaner(model_file=cleaner_model_file).process(mosaics)
+
+
+def test_cleaner_returns_water_index_for_each_year(cleaner_output, mosaics):
+    water_index, _, _ = cleaner_output
+    assert list(water_index.data_vars) == list(mosaics[0].year.values)
+    assert water_index.rio.crs == mosaics[0].rio.crs
+
+
+def test_cleaner_returns_coastlines_for_each_year(cleaner_output, mosaics):
+    _, coastlines, _ = cleaner_output
+    assert set(coastlines.index.astype(str)) == set(mosaics[0].year.values)
+    assert {"certainty", "eez_territory"} <= set(coastlines.columns)
+
+
+def test_cleaner_returns_rates_of_change(cleaner_output):
+    _, _, roc_points = cleaner_output
+    assert len(roc_points) > 0
+    assert {"rate_time", "eez_territory"} <= set(roc_points.columns)
+
+
+def test_cleaner_explains_missing_model(tmp_path):
+    with pytest.raises(FileNotFoundError, match="fit_model.py"):
+        Cleaner(model_file=tmp_path / "missing.joblib")
+
+
+def test_cleaner_runs_without_model(mosaics):
+    _, coastlines, _ = Cleaner(model_file=None).process(mosaics)
+    assert len(coastlines) > 0
+
+
+def test_cleaner_raises_when_no_coastline(
+    dask_client, tile_mosaics, cleaner_model_file
+):
+    # Open ocean near the top of the tile, water in every year. Most of the
+    # tile is empty (outside the coastal area of interest).
+    ocean_window = dict(x=slice(217, 317), y=slice(32, 132))
+    ocean = [mosaic.isel(ocean_window) for mosaic in tile_mosaics]
+    assert ocean[0].twndwi.notnull().any()
+    with pytest.raises(NoOutputError):
+        Cleaner(model_file=cleaner_model_file).process(ocean)

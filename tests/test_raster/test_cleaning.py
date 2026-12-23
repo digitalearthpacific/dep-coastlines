@@ -1,12 +1,16 @@
+from typing import cast
+
 import geopandas as gpd
 import numpy as np
 import xarray as xr
 from shapely.geometry import box
+
 from dep_coastlines.raster.cleaning import (
     fill_with_nearby_dates,
     load_land_additions,
-    smooth_gaussian,
+    map_inland_water,
     remove_disconnected_land,
+    smooth_gaussian,
 )
 
 
@@ -174,27 +178,51 @@ def test_remove_disconnected_land():
     xr.testing.assert_equal(result, expected_result_da)
 
 
-def test_fill_with_nearby_dates_dataarray():
+def _nearby_dates_input() -> xr.DataArray:
+    """Rows are pixels, columns are the years 2001 to 2005."""
     nan = float("nan")
-    data = xr.DataArray(
+    return xr.DataArray(
         np.array(
             [
-                [nan, 1, nan, nan],
-                [2, nan, nan, nan],
-                [3, nan, 3, nan],
+                [nan, 1, nan, 5, nan],
+                [3, nan, nan, nan, nan],
+                [nan, nan, 7, nan, nan],
             ]
         ),
         dims=("z", "year"),
-        coords=dict(z=np.arange(4), year=[2001, 2002, 2003]),
+        coords=dict(z=np.arange(3), year=[str(y) for y in range(2001, 2006)]),
     )
 
-    expected_output = xr.DataArray(
-        np.array([[2, 1, nan, nan], [2, 1, 3, nan], [3, nan, nan, nan]]),
-        dims=("z", "year"),
-        coords=dict(z=np.arange(4), year=[2001, 2002, 2003]),
+
+def test_fill_with_nearby_dates_dataarray():
+    """Gaps take the earlier neighbour first, and values move one year at most."""
+    nan = float("nan")
+    data = _nearby_dates_input()
+    expected_output = data.copy(
+        data=np.array(
+            [
+                [1, 1, 1, 5, 5],
+                [3, 3, nan, nan, nan],
+                [nan, 7, 7, 7, nan],
+            ]
+        )
     )
 
-    xr.testing.assert_equal(fill_with_nearby_dates(data), expected_output)
+    result = fill_with_nearby_dates(data).transpose(*data.dims)
+    xr.testing.assert_equal(result, expected_output)
+
+
+def test_fill_with_nearby_dates_dataset():
+    """Each variable of a Dataset is filled as a DataArray would be."""
+    data = _nearby_dates_input()
+    dataset = xr.Dataset(dict(first=data, second=data * 2))
+
+    result = fill_with_nearby_dates(dataset).transpose(*data.dims)
+
+    expected = fill_with_nearby_dates(data).transpose(*data.dims)
+    assert isinstance(expected, xr.DataArray)
+    xr.testing.assert_equal(result["first"], expected.rename("first"))
+    xr.testing.assert_equal(result["second"], (expected * 2).rename("second"))
 
 
 def _water_index_around(x_center: float, y_center: float) -> xr.DataArray:
@@ -205,7 +233,8 @@ def _water_index_around(x_center: float, y_center: float) -> xr.DataArray:
         dims=("year", "y", "x"),
         coords=dict(year=["2020", "2021"], y=y_center - offsets, x=x_center + offsets),
     )
-    return water_index.rio.write_crs(3832)
+    # rioxarray annotates write_crs as returning either type
+    return cast(xr.DataArray, water_index.rio.write_crs(3832))
 
 
 def test_load_land_additions_without_additions():
@@ -224,6 +253,7 @@ def test_load_land_additions_with_additions():
     xr.testing.assert_equal(result.y, water_index.y)
 
     # The mask should be True where the polygon is, so it isn't flipped
+    assert water_index.rio.crs is not None
     additions = (
         gpd.read_file("data/land_areas_to_add.gpkg")
         .to_crs(water_index.rio.crs)
@@ -231,3 +261,83 @@ def test_load_land_additions_with_additions():
     )
     inside_point = additions.geometry.iloc[0].representative_point()
     assert result.sel(x=inside_point.x, y=inside_point.y, method="nearest")
+
+
+def test_map_inland_water_keeps_coastal_water_under_gadm_overhang():
+    # Land in columns 0-4, a pond at (5, 2), and a water ring in columns 5-6.
+    # GADM is drawn too far out, to column 7. Past the ring, the water index
+    # is empty (outside the analysis zone), but the mosaics show water.
+    consensus_land = np.zeros(SHAPE, dtype=bool)
+    consensus_land[:, :5] = True
+    consensus_land[5, 2] = False
+    consensus_water = ~consensus_land
+    gadm_land = np.zeros(SHAPE, dtype=bool)
+    gadm_land[:, :8] = True
+    water_index = np.full(SHAPE, np.nan)
+    water_index[:, :5] = -1.0
+    water_index[5, 2] = 0.5
+    water_index[:, 5:7] = 0.3
+
+    inland_water = _map_inland_water(
+        consensus_land, consensus_water, gadm_land, water_index
+    )
+
+    # The ring connects to the ocean through the empty GADM overhang
+    assert not inland_water[:, 5:7].any()
+    # The pond doesn't
+    assert inland_water[5, 2]
+
+
+def test_map_inland_water_keeps_lake_cut_off_by_gaps_over_land():
+    # GADM land in columns 0-11, with a lake in rows 4-6, columns 5-6. A line
+    # of empty pixels (e.g. masked cloud) over land runs from the lake to the
+    # ocean, which is empty past column 11.
+    gadm_land = np.zeros(SHAPE, dtype=bool)
+    gadm_land[:, :12] = True
+    consensus_land = gadm_land.copy()
+    consensus_land[4:7, 5:7] = False
+    consensus_water = ~consensus_land
+    water_index = np.full(SHAPE, np.nan)
+    water_index[:, :12] = -1.0
+    water_index[4:7, 5:7] = 0.5
+    water_index[5, 7:12] = np.nan
+
+    inland_water = _map_inland_water(
+        consensus_land, consensus_water, gadm_land, water_index
+    )
+
+    assert inland_water[4:7, 5:7].all()
+
+
+def test_map_inland_water_keeps_water_cut_off_by_the_tile_edge():
+    # GADM land in columns 0-11, and the ocean past it. Rows 0-4 are past the
+    # edge of the tile, so have no data at all. A river patch (rows 5-6,
+    # columns 3-4) and a river reach to the ocean (rows 5-6, columns 8-11)
+    # both touch that edge, but are separated by land inside the tile.
+    gadm_land = np.zeros(SHAPE, dtype=bool)
+    gadm_land[:, :12] = True
+    water_index = np.full(SHAPE, np.nan)
+    water_index[5:, :12] = -1.0
+    water_index[5:7, 3:5] = 0.5
+    water_index[5:7, 8:12] = 0.5
+    # Neither land nor water is known past the tile edge
+    consensus_land = water_index < 0
+    consensus_water = water_index >= 0
+
+    inland_water = _map_inland_water(
+        consensus_land, consensus_water, gadm_land, water_index
+    )
+
+    assert inland_water[5:7, 3:5].all()
+    assert not inland_water[5:7, 8:12].any()
+
+
+SHAPE = (12, 20)
+
+
+def _map_inland_water(*arrays: np.ndarray) -> xr.DataArray:
+    """Run map_inland_water on numpy arrays of shape SHAPE."""
+    coords = {"y": np.arange(SHAPE[0]), "x": np.arange(SHAPE[1])}
+    return map_inland_water(
+        *(xr.DataArray(array, dims=("y", "x"), coords=coords) for array in arrays)
+    )
