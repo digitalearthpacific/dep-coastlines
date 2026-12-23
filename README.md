@@ -174,7 +174,10 @@ from the code you want to run.
 
 6. **Validate** the release against hand-digitised shorelines (see
    [Validating a release](#validating-a-release))
-7. **Publish** the output to the public data bucket:
+7. **Publish** the output to the public data bucket. Submit this on the
+   production cluster, not staging: only production has the
+   `open-data-bucket-writer` service account that can write to the bucket.
+   The files are still read from staging.
 
    ```bash
    argo submit .argo/copy_output_to_dep_open_data_bucket.yaml -p version=<VERSION>
