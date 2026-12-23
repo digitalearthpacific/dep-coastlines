@@ -33,6 +33,13 @@ def tile_area() -> gpd.GeoDataFrame:
 
 
 @pytest.fixture(scope="session")
+def existing_vector_version() -> str:
+    """A coastlines version on the current grid that is on S3, so tests don't
+    depend on the current version having been run."""
+    return "0.9.0"
+
+
+@pytest.fixture(scope="session")
 def existing_mosaic_version() -> str:
     """A mosaic version that is on S3, so tests don't depend on the current
     version having been run. The cloud model of the same version is in the

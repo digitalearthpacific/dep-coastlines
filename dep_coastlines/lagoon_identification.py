@@ -6,7 +6,7 @@ This does not completely invalidate the data for lagoon-side land but
 it does reduce certainty.
 
 Lagoons, ocean and islets come from the MCRMP atoll maps (Andréfouët et al.
-2023), downloaded by :func:`download_mcrmp`. Land and water come from the
+2023), read by :func:`load_atolls`. Land and water come from the
 coastlines water index of every tile covering an atoll, so each atoll is done
 in one piece. For each point near an atoll:
 
@@ -24,16 +24,11 @@ Points and shorelines facing the lagoon, or whose side stays ambiguous, get a
 low certainty (see SIDE_CERTAINTY).
 """
 
-import json
 import warnings
-import zipfile
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from io import BytesIO
-from pathlib import Path
 from typing import cast
 from urllib.error import HTTPError
-from urllib.request import urlopen
 
 import geopandas as gpd
 import numpy as np
@@ -61,9 +56,6 @@ from dep_coastlines.config import (
     VECTOR_VERSION,
 )
 from dep_coastlines.grid import buffered_grid
-
-MCRMP_SERVER = "https://dataverse.ird.fr"
-"""str: The Dataverse server the MCRMP atoll maps are downloaded from."""
 
 SIDE_CERTAINTY = {"lagoon": "lagoon side", "ambiguous": "unclear side"}
 """dict: The certainty given to features by their side. Features whose side
@@ -168,61 +160,44 @@ def flag_lagoon_shorelines(
     return set_certainty(flagged, flagged.side.map(SIDE_CERTAINTY))
 
 
-def load_atolls(mcrmp_dir: Path) -> gpd.GeoDataFrame:
-    """Load the outline, lagoon, forereef and islets of every MCRMP atoll.
+def load_atolls(atoll_ids: Sequence[str] = ()) -> gpd.GeoDataFrame:
+    """Load the outline, lagoon, forereef and islets of the Pacific MCRMP atolls.
+
+    MCRMP "Atolls of the World" (Andréfouët et al. 2023) is read from a
+    GeoParquet copy of IRD's DataSuds shapefiles (version 1.1) on Source
+    Cooperative. It is under CC BY-NC-SA 4.0.
 
     Args:
-        mcrmp_dir: The folder :func:`download_mcrmp` unpacked MCRMP into,
-            with one folder per country and one shapefile per atoll.
+        atoll_ids: MCRMP atoll ids (e.g. "tokelau-atafu") to load. All if
+            empty.
 
     Returns:
-        One row per part of each atoll, with columns "atoll" (as
-        "<country folder>/<file name>"), "part" and geometry, in OUTPUT_CRS.
-    """
-    paths = sorted(mcrmp_dir.glob("*/*.shp"))
-    if not paths:
-        raise FileNotFoundError(
-            f"No MCRMP atolls in {mcrmp_dir}. Download them with download_mcrmp."
-        )
-    return gpd.GeoDataFrame(pd.concat(map(_load_atoll, paths), ignore_index=True))
-
-
-def download_mcrmp(
-    output_dir: Path, countries: Sequence[str] = (), dataset_version: str = "1.1"
-) -> None:
-    """Download and unpack the MCRMP atoll maps of Pacific countries.
-
-    MCRMP "Atolls of the World" (Andréfouët et al. 2023) is on IRD's
-    DataSuds, a Dataverse server, under CC BY-NC-SA 4.0. Pacific countries
-    are in two of its datasets: "Atolls of Pacific Ocean"
-    (https://doi.org/10.23708/OS20O0) and "Atolls of France"
-    (https://doi.org/10.23708/LHTEVZ), which has New Caledonia, French
-    Polynesia and Wallis and Futuna. Each country (or island group) is one zip
-    of shapefiles, one per atoll, unpacked to a folder named after the zip,
-    e.g. "Marshall Islands-29". Countries already on disk are skipped.
-
-    Args:
-        output_dir: The folder to unpack each country's zip into.
-        countries: Country names as in the zip names, without the atoll
-            count (e.g. "Kiribati" for "Kiribati-24.zip"). All if empty.
-        dataset_version: The version of both datasets, so results don't
-            change if they are updated.
+        One row per part of each atoll, with columns "atoll" (the MCRMP
+        atoll id), "part" and geometry, in OUTPUT_CRS.
 
     Raises:
-        ValueError: If a country isn't in either dataset.
+        ValueError: If an atoll id isn't in the datasets.
     """
-    files = _list_country_zips(dataset_version)
-    unknown = set(countries) - set(files)
+    # The datasets with Pacific atolls: "Atolls of Pacific Ocean", and "Atolls
+    # of France" (New Caledonia, French Polynesia, Wallis and Futuna)
+    filters = [("source_doi", "in", ["10.23708/OS20O0", "10.23708/LHTEVZ"])]
+    if atoll_ids:
+        filters.append(("atoll_id", "in", list(atoll_ids)))
+    polygons = gpd.read_parquet(
+        "https://data.source.coop/numbersandstrings/mcrmp-atolls/geomorphology/"
+        "mcrmp-atolls-geomorphology.parquet",
+        columns=["atoll_id", "l3_class", "l4_class", "geometry"],
+        filters=filters,
+    )
+    unknown = set(atoll_ids) - set(polygons.atoll_id)
     if unknown:
-        raise ValueError(
-            f"Unknown countries {sorted(unknown)}; choose from {sorted(files)}"
+        raise ValueError(f"Unknown MCRMP atolls {sorted(unknown)}")
+    return gpd.GeoDataFrame(
+        pd.concat(
+            [_load_atoll(group) for _, group in polygons.groupby("atoll_id")],
+            ignore_index=True,
         )
-    for country, (file_id, zip_name) in files.items():
-        country_dir = output_dir / Path(zip_name).stem
-        if (countries and country not in countries) or country_dir.exists():
-            continue
-        with urlopen(f"{MCRMP_SERVER}/api/access/datafile/{file_id}") as response:
-            zipfile.ZipFile(BytesIO(response.read())).extractall(country_dir)
+    )
 
 
 def load_water_index(parts: gpd.GeoSeries) -> xr.Dataset | None:
@@ -251,13 +226,14 @@ def load_water_index(parts: gpd.GeoSeries) -> xr.Dataset | None:
     return _median_water_index(items, area, crs)
 
 
-def _tile_item(tile: tuple) -> Item | None:
+def _tile_item(tile: tuple, version: str = VECTOR_VERSION) -> Item | None:
     """The STAC Item of a tile's coastlines, or None if the tile has none.
 
     Args:
         tile: The tile's (column, row).
+        version: The coastlines version.
     """
-    itempath = coastlineItemPath(VECTOR_DATASET_ID, VECTOR_VERSION, VECTOR_DATETIME)
+    itempath = coastlineItemPath(VECTOR_DATASET_ID, version, VECTOR_DATETIME)
     try:
         return Item.from_file(f"{HTTPS_PREFIX}/{itempath.stac_path(tile)}")
     # pystac wraps the HTTP error of a missing file in a plain Exception.
@@ -323,28 +299,6 @@ def label_atoll(
     return _fill_ambiguous(points, sides)
 
 
-def _list_country_zips(dataset_version: str) -> dict[str, tuple[int, str]]:
-    """The file id and zip name of each country in both MCRMP datasets, by
-    country name."""
-    # Atolls of Pacific Ocean, and Atolls of France
-    dataset_dois = ["doi:10.23708/OS20O0", "doi:10.23708/LHTEVZ"]
-    zips = {}
-    for doi in dataset_dois:
-        url = (
-            f"{MCRMP_SERVER}/api/datasets/:persistentId/versions/{dataset_version}"
-            f"?persistentId={doi}"
-        )
-        with urlopen(url) as response:
-            files = json.load(response)["data"]["files"]
-        for file in files:
-            name = file["dataFile"]["filename"]
-            if name.endswith(".zip"):
-                # e.g. "Marshall Islands-29.zip" is Marshall Islands, with 29 atolls
-                country = name.removesuffix(".zip").rsplit("-", 1)[0]
-                zips[country] = (file["dataFile"]["id"], name)
-    return zips
-
-
 def _masks(
     water_index: xr.Dataset, atoll: dict, geobox: GeoBox
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -371,11 +325,11 @@ def _masks(
     return water, lagoon, ocean, gaps
 
 
-def _load_atoll(path: Path) -> gpd.GeoDataFrame:
-    """The parts of the atoll in one MCRMP shapefile, one row each."""
-    polygons = gpd.read_file(path).to_crs(OUTPUT_CRS)
+def _load_atoll(polygons: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """The parts of one atoll, one row each, from its MCRMP polygons."""
+    polygons = polygons.to_crs(OUTPUT_CRS)
     polygons["geometry"] = polygons.make_valid()
-    level_3, level_4 = polygons.L3_ATTRIB_, polygons.L4_ATTRIB_
+    level_3, level_4 = polygons.l3_class, polygons.l4_class
     # Lines left by make_valid have no exterior ring, so union_all skips them
     reefs = shapely.get_exterior_ring(shapely.get_parts(polygons.union_all()))
     parts = dict(
@@ -390,7 +344,7 @@ def _load_atoll(path: Path) -> gpd.GeoDataFrame:
         islets=polygons.loc[level_3 == "Atoll rim land"].union_all(),
     )
     return gpd.GeoDataFrame(
-        dict(atoll=f"{path.parent.name}/{path.stem}", part=list(parts)),
+        dict(atoll=polygons.atoll_id.iloc[0], part=list(parts)),
         geometry=list(parts.values()),
         crs=OUTPUT_CRS,
     )

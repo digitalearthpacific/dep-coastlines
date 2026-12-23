@@ -71,8 +71,7 @@ class MultiyearMosaicLoader(Loader):
                 dss.append(ds.assign_coords({"year": datetime}))
 
         output = xr.concat(dss, dim="year")
-        # Calculate different water indices
-        output["twndwi"] = twndwi(output)
+        # Calculate different water indices (twndwi is set by MosaicLoader)
         output["mndwi"] = mndwi(output)
         output["ndwi"] = ndwi(output)
         output["nirwi"] = nirwi(output)
@@ -131,7 +130,11 @@ class MosaicLoader(Loader):
 
     def load_item(self, stac_item: Item) -> xr.Dataset:
         """Load the mosaic of `stac_item`, scaling the spectral bands to
-        reflectance."""
+        reflectance.
+
+        The stored twndwi band is replaced with one calculated from the
+        median bands, which is what the cloud model is trained and applied on.
+        """
         output = odc.stac.load([stac_item], chunks=dict(x=2048, y=2048)).squeeze()
 
         output[
@@ -141,6 +144,7 @@ class MosaicLoader(Loader):
                 if not (k.endswith("mad") or k.endswith("stdev") or k == "count")
             ]
         ] /= 10_000
+        output["twndwi"] = twndwi(output)
 
         return output
 

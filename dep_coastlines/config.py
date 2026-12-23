@@ -16,7 +16,7 @@ REGION = "us-west-2"
 HTTPS_PREFIX = f"https://{BUCKET}.s3.{REGION}.amazonaws.com"
 """str: The https domain for output data."""
 
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 """str: The product version, as "<major>.<minor>.<patch>". Bump the patch
 for a new coastlines release on the same mosaics (a coastline fix or a new
 year). Bump the minor to remake everything (grid, mosaics, cloud model and
@@ -76,7 +76,7 @@ TIDE_MODEL = "FES2022_extrapolated"
 """str: The pyTMD tide model name. The extrapolated FES2022 ocean tide fills
 gaps along coastlines that the standard version leaves empty."""
 
-OVERTURE_RELEASE = "2026-10-21.0"
+OVERTURE_RELEASE = "2026-12-16.0"
 """str: The Overture Maps release that missing land is read from when the
 grid is rebuilt. Overture only keeps recent releases, so this may need to be
 moved forward before a rebuild."""
