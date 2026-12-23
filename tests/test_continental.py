@@ -43,13 +43,16 @@ def test_shift_line_longitudes_keeps_points():
     assert shift_line_longitudes(point).equals(point)
 
 
-def test_shift_line_longitudes_matches_dep_tools_without_empty_parts():
+def test_shift_line_longitudes_matches_dep_tools_without_empty_parts(
+    existing_vector_version,
+):
     """Tile 66,21 has shorelines that cross the antimeridian. Without empty
     parts, the result is the same as before."""
     if not grid_is_built():
         pytest.skip("the analysis grid is not built on S3")
-    # A version whose coastlines are on S3; VECTOR_VERSION may not be run yet
-    itempath = coastlineItemPath(VECTOR_DATASET_ID, "0.9.0", VECTOR_DATETIME)
+    itempath = coastlineItemPath(
+        VECTOR_DATASET_ID, existing_vector_version, VECTOR_DATETIME
+    )
     # dep_tools types the tile id as a 1-tuple
     tile_path = itempath.stac_path((66, 21))  # pyright: ignore[reportArgumentType]
     item = Item.from_file(f"{HTTPS_PREFIX}/{tile_path}")

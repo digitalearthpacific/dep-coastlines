@@ -10,7 +10,6 @@ import xarray as xr
 from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import MOSAIC_DATASET_ID, MOSAIC_VERSION
 from dep_coastlines.io import MosaicLoader
-from dep_coastlines.raster.water_indices import twndwi
 
 
 def load_training_data() -> pd.DataFrame:
@@ -113,9 +112,6 @@ def _pull_data_for_datetime(
                 f"No mosaic for {time} at column {column}, row {row}"
             )
         print(f"{time}|{column}|{row}")
-        # Use the same water index the coastlines step gives the model, which
-        # is calculated from the median bands, not the stored band
-        ds["twndwi"] = twndwi(ds)
         return add_image_values(group, ds)
 
     return pd.concat(

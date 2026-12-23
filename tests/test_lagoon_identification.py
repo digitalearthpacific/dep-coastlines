@@ -27,7 +27,7 @@ from dep_coastlines.lagoon_identification import (
     load_water_index,
 )
 
-ATAFU = "Tokelau-3/tokelau_atafu_2020"
+ATAFU = "tokelau-atafu"
 # UTM zone of Tokelau
 UTM = 32701
 
@@ -84,21 +84,15 @@ def atafu_sides(islet_shore_points, atafu, atafu_water_index) -> np.ndarray:
 
 
 def test_load_atolls_gives_every_part_of_each_atoll(atolls):
-    parts = atolls.loc[atolls.atoll.str.startswith("Tokelau")]
-    assert parts.groupby("atoll").part.apply(sorted).to_dict() == {
-        f"Tokelau-3/tokelau_{name}_2020": ["forereef", "islets", "lagoon", "outline"]
-        for name in ["atafu", "fakaofo", "nukunonu"]
+    assert atolls.groupby("atoll").part.apply(sorted).to_dict() == {
+        atoll: ["forereef", "islets", "lagoon", "outline"]
+        for atoll in [
+            "france-clipperton",
+            "tokelau-atafu",
+            "tokelau-fakaofo",
+            "tokelau-nukunonu",
+        ]
     }
-
-
-def test_load_atolls_names_atolls_by_their_original_file(atolls):
-    assert sorted(atolls.atoll.unique()) == [
-        "France (Clipperton)-1/Clipperton_Clipperton_2020",
-        *(
-            f"Tokelau-3/tokelau_{name}_2020"
-            for name in ["atafu", "fakaofo", "nukunonu"]
-        ),
-    ]
 
 
 def test_load_atolls_rejects_unknown_atolls():
@@ -130,20 +124,21 @@ def test_label_atoll_leaves_few_ambiguous(atafu_sides):
 def test_load_water_index_is_none_outside_the_grid(atolls):
     if not grid_is_built():
         pytest.skip("the analysis grid is not built on S3")
-    clipperton = atolls.loc[atolls.atoll.str.contains("Clipperton")]
+    clipperton = atolls.loc[atolls.atoll == "france-clipperton"]
     assert load_water_index(clipperton.set_index("part").geometry) is None
 
 
-def test_median_water_index_takes_tiles_with_different_years():
+def test_median_water_index_takes_tiles_with_different_years(
+    existing_vector_version,
+):
     """Tile 27,50 has a band for each of 27 years and tile 27,51, which it
     overlaps, has 26 (no 2003). Loading both in one go asked 27,51 for a 27th
     band."""
     if not grid_is_built():
         pytest.skip("the analysis grid is not built on S3")
     # The tile with more years first, as that order failed
-    # A version whose coastlines are on S3; VECTOR_VERSION may not be run yet
-    more_years = _tile_item((27, 50), version="0.9.0")
-    fewer_years = _tile_item((27, 51), version="0.9.0")
+    more_years = _tile_item((27, 50), version=existing_vector_version)
+    fewer_years = _tile_item((27, 51), version=existing_vector_version)
     assert more_years is not None and fewer_years is not None
     items = [more_years, fewer_years]
     band_counts = [

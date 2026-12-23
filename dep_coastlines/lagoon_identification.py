@@ -27,7 +27,6 @@ low certainty (see SIDE_CERTAINTY).
 import warnings
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import PurePosixPath
 from typing import cast
 from urllib.error import HTTPError
 
@@ -57,18 +56,6 @@ from dep_coastlines.config import (
     VECTOR_VERSION,
 )
 from dep_coastlines.grid import buffered_grid
-
-MCRMP_URL = (
-    "https://data.source.coop/numbersandstrings/mcrmp-atolls/geomorphology/"
-    "mcrmp-atolls-geomorphology.parquet"
-)
-"""str: The MCRMP atoll maps, as one GeoParquet file. It is a copy of IRD's
-DataSuds shapefiles (version 1.1), so the source DOIs below still apply."""
-
-MCRMP_DOIS = ["10.23708/OS20O0", "10.23708/LHTEVZ"]
-"""list: The MCRMP datasets with Pacific atolls: "Atolls of Pacific Ocean"
-and "Atolls of France", which has New Caledonia, French Polynesia and Wallis
-and Futuna."""
 
 SIDE_CERTAINTY = {"lagoon": "lagoon side", "ambiguous": "unclear side"}
 """dict: The certainty given to features by their side. Features whose side
@@ -176,27 +163,30 @@ def flag_lagoon_shorelines(
 def load_atolls(atoll_ids: Sequence[str] = ()) -> gpd.GeoDataFrame:
     """Load the outline, lagoon, forereef and islets of the Pacific MCRMP atolls.
 
-    MCRMP "Atolls of the World" (Andréfouët et al. 2023) is read from
-    MCRMP_URL, the datasets in MCRMP_DOIS only. It is under CC BY-NC-SA 4.0.
+    MCRMP "Atolls of the World" (Andréfouët et al. 2023) is read from a
+    GeoParquet copy of IRD's DataSuds shapefiles (version 1.1) on Source
+    Cooperative. It is under CC BY-NC-SA 4.0.
 
     Args:
         atoll_ids: MCRMP atoll ids (e.g. "tokelau-atafu") to load. All if
             empty.
 
     Returns:
-        One row per part of each atoll, with columns "atoll" (as "<zip
-        name>/<shapefile name>" of the original DataSuds files, e.g.
-        "Tokelau-3/tokelau_atafu_2020"), "part" and geometry, in OUTPUT_CRS.
+        One row per part of each atoll, with columns "atoll" (the MCRMP
+        atoll id), "part" and geometry, in OUTPUT_CRS.
 
     Raises:
         ValueError: If an atoll id isn't in the datasets.
     """
-    filters = [("source_doi", "in", MCRMP_DOIS)]
+    # The datasets with Pacific atolls: "Atolls of Pacific Ocean", and "Atolls
+    # of France" (New Caledonia, French Polynesia, Wallis and Futuna)
+    filters = [("source_doi", "in", ["10.23708/OS20O0", "10.23708/LHTEVZ"])]
     if atoll_ids:
         filters.append(("atoll_id", "in", list(atoll_ids)))
     polygons = gpd.read_parquet(
-        MCRMP_URL,
-        columns=["atoll_id", "l3_class", "l4_class", "source_file", "geometry"],
+        "https://data.source.coop/numbersandstrings/mcrmp-atolls/geomorphology/"
+        "mcrmp-atolls-geomorphology.parquet",
+        columns=["atoll_id", "l3_class", "l4_class", "geometry"],
         filters=filters,
     )
     unknown = set(atoll_ids) - set(polygons.atoll_id)
@@ -204,10 +194,7 @@ def load_atolls(atoll_ids: Sequence[str] = ()) -> gpd.GeoDataFrame:
         raise ValueError(f"Unknown MCRMP atolls {sorted(unknown)}")
     return gpd.GeoDataFrame(
         pd.concat(
-            (
-                _load_atoll(name, group)
-                for name, group in polygons.groupby("source_file")
-            ),
+            [_load_atoll(group) for _, group in polygons.groupby("atoll_id")],
             ignore_index=True,
         )
     )
@@ -338,13 +325,8 @@ def _masks(
     return water, lagoon, ocean, gaps
 
 
-def _load_atoll(source_file: str, polygons: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    """The parts of one atoll, one row each.
-
-    Args:
-        source_file: The atoll's original file, as "<zip>/<shapefile>".
-        polygons: The atoll's MCRMP polygons.
-    """
+def _load_atoll(polygons: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """The parts of one atoll, one row each, from its MCRMP polygons."""
     polygons = polygons.to_crs(OUTPUT_CRS)
     polygons["geometry"] = polygons.make_valid()
     level_3, level_4 = polygons.l3_class, polygons.l4_class
@@ -362,18 +344,10 @@ def _load_atoll(source_file: str, polygons: gpd.GeoDataFrame) -> gpd.GeoDataFram
         islets=polygons.loc[level_3 == "Atoll rim land"].union_all(),
     )
     return gpd.GeoDataFrame(
-        dict(atoll=_atoll_name(source_file), part=list(parts)),
+        dict(atoll=polygons.atoll_id.iloc[0], part=list(parts)),
         geometry=list(parts.values()),
         crs=OUTPUT_CRS,
     )
-
-
-def _atoll_name(source_file: str) -> str:
-    """An atoll's name, "<zip name>/<shapefile name>", from its original
-    file, e.g. "Tokelau-3/tokelau_atafu_2020" for
-    "Tokelau-3.zip/tokelau_atafu_2020.shp"."""
-    zip_name, shapefile = PurePosixPath(source_file).parts
-    return f"{PurePosixPath(zip_name).stem}/{PurePosixPath(shapefile).stem}"
 
 
 def _side_zones(points: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
