@@ -32,10 +32,15 @@ def compare_roc(validation_contours):
 
     years = sorted(set(validation_contours.year).intersection(shorelines_gdf.year))
     validation_contours = validation_contours.loc[validation_contours.year.isin(years)]
-    # need to sort here or all_time_stats doesn't always get all data
-    validation_shorelines = shorelines_gdf.loc[
-        shorelines_gdf.year.isin(years)
-    ].sort_values(by="year")
+    # The continental shorelines split each year into several features (by
+    # certainty, side and territory), but rates of change are measured
+    # against a single line per year, so join each year's pieces into one.
+    # Dissolving also sorts by year, which all_time_stats needs.
+    validation_shorelines = (
+        shorelines_gdf.loc[shorelines_gdf.year.isin(years)]
+        .dissolve(by="year")
+        .reset_index()
+    )
 
     water_for_contours = (
         xr.concat(
