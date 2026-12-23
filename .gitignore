@@ -1,13 +1,13 @@
 # local data
 coastlines-local/
 data/
-# except validation results of 0.9.0 (a folder can't be re-included
+# except validation results of each version (a folder can't be re-included
 # while its parent is ignored, so each level is opened in turn)
 !/data/
 /data/*
 !/data/validation/
 /data/validation/*
-!/data/validation/0.9.0/
+!/data/validation/[0-9]*.[0-9]*.[0-9]*/
 
 # GIS leftovers
 *.aux.xml
