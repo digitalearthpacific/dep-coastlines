@@ -35,14 +35,26 @@ spec:
           set -e
           name=dep_ls_coastlines_{{ workflow.parameters.version }}
           staging=https://dep-public-staging.s3.amazonaws.com/dep_ls_coastlines/processed/{{ workflow.parameters.version }}
-          # Copy the tiles, GeoPackage and list of Landsat scenes. Each file
-          # is removed once uploaded, so only one is on disk at a time.
-          for file in $name.pmtiles $name.gpkg ${name}_source-items.parquet; do
-            # Versions before 0.9 have no list of Landsat scenes
-            if [ "$file" = "${name}_source-items.parquet" ] && ! curl -fsI $staging/$file >/dev/null; then
-              echo "No $file to copy, skipping it"
-              continue
-            fi
+          # Copy the tiles, GeoPackage, list of Landsat scenes and tileserver
+          # styles. Each file is removed once uploaded, so only one is on disk
+          # at a time.
+          for file in \
+            $name.pmtiles \
+            $name.gpkg \
+            ${name}_source-items.parquet \
+            ${name}_style.json \
+            ${name}_rates_of_change_style.json \
+            ${name}_shorelines_annual_style.json
+          do
+            # Older versions have no list of Landsat scenes or styles
+            case $file in
+              *_source-items.parquet|*_style.json)
+                if ! curl -fsI $staging/$file >/dev/null; then
+                  echo "No $file to copy, skipping it"
+                  continue
+                fi
+                ;;
+            esac
             curl -fSL $staging/$file -o /tmp/$file
             aws s3 cp /tmp/$file s3://dep-public-data/dep_ls_coastlines/
             rm /tmp/$file

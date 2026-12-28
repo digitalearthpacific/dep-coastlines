@@ -65,6 +65,7 @@ from dep_coastlines.lagoon_identification import (
     load_atolls,
 )
 from dep_coastlines.styles import STYLES_FILE, shoreline_styles
+from dep_coastlines.tileserver_styles import write_tileserver_styles
 from dep_coastlines.vector import calculate_roc_stats, points_on_line
 
 
@@ -479,11 +480,10 @@ def continental_cli(
     # Add GeoPackage styles #
     #########################
 
+    style_templates = gpd.read_file(STYLES_FILE)
+    years = range(VECTOR_START_YEAR, VECTOR_END_YEAR + 1)
     if include_styles:
-        styles = shoreline_styles(
-            gpd.read_file(STYLES_FILE),
-            range(VECTOR_START_YEAR, VECTOR_END_YEAR + 1),
-        )
+        styles = shoreline_styles(style_templates, years)
         # Need to add fake geometry to write to a geopackage. This appears
         # to be due to a recent change in geopandas.
         styles_gpdf = gpd.GeoDataFrame(
@@ -499,6 +499,7 @@ def continental_cli(
         log.info("Generating tiles with tippecanoe")
         OUTPUT_TILES = OUTPUT_GPKG.with_suffix(".pmtiles")
         build_tiles(OUTPUT_GPKG, OUTPUT_TILES)
+        write_tileserver_styles(style_templates, years, OUTPUT_GPKG)
 
     upload_dir(output_dir, continental_version)
 

@@ -48,7 +48,7 @@ def shoreline_styles(styles: pd.DataFrame, years: Sequence[int]) -> pd.DataFrame
     """
     if not years or len(set(years)) != len(years):
         raise ValueError(f"Years must be distinct and not empty, not {years}.")
-    colours = _inferno_colours(years)
+    colours = inferno_colours(years)
     output = styles.copy()
     is_shorelines = output.f_table_name == SHORELINES_LAYER
     for column, rebuild in [
@@ -61,7 +61,7 @@ def shoreline_styles(styles: pd.DataFrame, years: Sequence[int]) -> pd.DataFrame
     return output
 
 
-def _inferno_colours(years: Sequence[int]) -> dict[str, Colour]:
+def inferno_colours(years: Sequence[int]) -> dict[str, Colour]:
     """An RGB colour (0 to 1) for each year, spread evenly along the inferno
     colour ramp. Keyed by year, as styles name their year rules."""
     ramp = colormaps["inferno"](np.linspace(0, 1, len(years)))

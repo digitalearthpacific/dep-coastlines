@@ -1,8 +1,8 @@
 # Digital Earth Pacific Coastlines
 
-This project creates a time series of coastline positions across 22 Pacific Island Countries and Territories using the available public archive of Landsat satellite data. Output includes annual water's edge shoreline positions as well as calculation of analysis of change at regular positions across the data record. The current version of the product is deployed on the [Digital Earth Pacific map viewer](https://maps.digitalearthpacific.org).
+This project creates a time series of coastline positions across 22 Pacific Island Countries and Territories using the archive of Landsat satellite data. Output includes annual water's edge shoreline positions as well as analysis of the rate of change over time at regular intervals. The current version of the product is deployed on the [Digital Earth Pacific map viewer](https://maps.digitalearthpacific.org).
 
-The methods used are an adaptation of [Digital Earth Australia (DEA)](https://github.com/GeoscienceAustralia/dea-coastlines) and [Digital Earth
+The methods used are an adaptation of those developed for [Digital Earth Australia (DEA)](https://github.com/GeoscienceAustralia/dea-coastlines) and [Digital Earth
 Africa Coastlines](https://github.com/digitalearthafrica/deafrica-coastlines) products. Please refer to the following for a description of the
 algorithms on which we based this work:
 
@@ -13,9 +13,7 @@ algorithms on which we based this work:
 
 > Bishop-Taylor, R., Sagar, S., Lymburner, L., Alam, I., Sixsmith, J. (2019). Sub-pixel waterline extraction: characterising accuracy and sensitivity to indices and spectra. _Remote Sensing_, 11 (24):2984. Available: https://doi.org/10.3390/rs11242984
 
-We have adapted the algorithms where necessary to account for differences in the
-study area and the available input datasets, as well as for performance. A full
-writeup is in process.
+We have adapted the algorithms where necessary to account for differences in the study area and the available input datasets, as well as for performance.
 
 ## Data sources
 
@@ -24,7 +22,7 @@ writeup is in process.
 - **Landsat imagery**: Landsat 5, 7, 8 and 9 Collection 2 Level-2 surface
   reflectance, courtesy of the U.S. Geological Survey. Found with the
   [USGS LandsatLook STAC API](https://landsatlook.usgs.gov/stac-server) and
-  read from the USGS requester-pays bucket on AWS.
+  read from Amazon S3 storage.
 - **Tide heights**: the
   [FES2022b ocean tide model](https://www.aviso.altimetry.fr/en/data/products/auxiliary-products/global-tide-fes/release-fes22.html)
   (doi:[10.24400/527896/a01-2024.004](https://doi.org/10.24400/527896/a01-2024.004)),
@@ -57,10 +55,9 @@ writeup is in process.
 - **Exclusive economic zones**, used to label each feature with its country
   or territory: the [Marine Regions](https://www.marineregions.org) EEZ
   boundaries from the Flanders Marine Institute
-  ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), stored in
-  the project bucket at `aoi/country_boundary_eez.gpkg`.
-- **Cloud model training points**: labelled by the project team on the
-  mosaics, in `scripts/cloud_model/cloud_model_training_points.gpkg`.
+  ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+- **Cloud model training points**: labelled by the project team, kept in
+  in `scripts/cloud_model/cloud_model_training_points.gpkg`.
 - **Areas to exclude**: drawn by the project team where coastlines are
   known to be wrong (e.g. inland water, lava flows), in
   `data/areas_to_exclude.gpkg`. Shorelines and rates of change points in
@@ -103,13 +100,11 @@ validation) run on your own machine.
 
 ## Setup
 
-Processing is run via Argo. You will need:
+To run steps locally you will need the Python environment (`uv sync`) and, for
+anything that writes output, AWS credentials that can write to the
+`dep-public-staging` bucket.
 
-- Access to the Argo server, to submit the workflows with `argo submit`.
-- For the steps that run locally, the Python environment (`uv sync`) and AWS
-  credentials that can write to the `dep-public-staging` bucket.
-
-Argo uses the Docker image `ghcr.io/digitalearthpacific/dep-coastlines`.
+The workflows use the Docker image `ghcr.io/digitalearthpacific/dep-coastlines`.
 It is built on each push to `main` and for each tag, tagged
 with `git describe --tags`. Pass that tag as the `image-tag` parameter. The
 image holds the code, `dep_coastlines/config.py`, the tide model data,
@@ -132,104 +127,6 @@ the full version.
 The years are set by `MOSAIC_DATETIME` (the full period of mosaics, e.g.
 `1999/2025`) and `VECTOR_START_YEAR` / `VECTOR_END_YEAR` (the years of
 coastlines; the end year is also the rates-of-change baseline).
-
-## Running everything from scratch
-
-Use this process for a new minor version. For a patch release that only changes the
-coastlines, bump the patch and start at step 4. Argo commands assume you are
-in the repo root. Each workflow needs `-p image-tag=<tag>`, the tag of an image built
-from the code you want to run.
-
-1. **Set `VERSION` and the years** in `dep_coastlines/config.py`, then tag
-   and push so a new image is built.
-2. **Build the grid and land raster** for the new minor version:
-   `python -m dep_coastlines.grid`.
-3. **Make the mosaics** for every tile and year:
-
-   ```bash
-   argo submit .argo/raster.yml
-   ```
-
-   Rerunning skips tiles that already finished.
-4. **Make the coastlines** for each tile:
-
-   ```bash
-   argo submit .argo/vector.yml
-   ```
-
-   The workflow first fits the cloud model for this release, if there
-   isn't one yet. The model removes clouds left in the annual mosaics. It is
-   fitted from the training points in
-   `scripts/cloud_model/cloud_model_training_points.gpkg` (see
-   [Adding cloud model training points](#adding-cloud-model-training-points))
-   and saved to
-   `dep-public-staging/dep_ls_coastlines/interim/cloud_model/<VERSION>/`.
-
-5. **Merge into continental layers** and upload them to
-   `dep-public-staging/dep_ls_coastlines/processed/<VERSION>/`:
-
-   ```bash
-   argo submit .argo/continental.yml
-   ```
-
-6. **Validate** the release against hand-digitised shorelines (see
-   [Validating a release](#validating-a-release))
-7. **Publish** the output to the public data bucket. Submit this on the
-   production cluster, not staging: only production has the
-   `open-data-bucket-writer` service account that can write to the bucket.
-   The files are still read from staging.
-
-   ```bash
-   argo submit .argo/copy_output_to_dep_open_data_bucket.yaml -p version=<VERSION>
-   ```
-
-## Adding a new calendar year
-
-Use this once a year to add the latest year (2026 in the example below). The
-mosaic version stays the same. Only the mosaics that change are rewritten:
-
-- the annual mosaics for the previous year and the new year. The previous
-  year is redone because it was likely made before all of its scenes were
-  available.
-- the three-year mosaics that contain those years (2023/2025, 2024/2026 and
-  2025/2027).
-
-Tides are still modelled over the full period. Adding a year moves the tide
-range slightly, but older mosaics keep the range they were made with. This
-is accepted to avoid reprocessing everything.
-
-1. **Check the last full run finished.** The update only rewrites recent
-   years, and afterwards every tile is marked complete for the new period.
-   Tiles that failed before would then be skipped by later runs. This
-   should print `[]` (with the period before you change it):
-
-   ```bash
-   python scripts/print_tasks.py --dataset-id coastlines/interim/mosaic \
-     --datetime 1999/2025
-   ```
-
-   If it lists tiles, rerun `.argo/raster.yml` with the current config
-   first.
-2. **Update `dep_coastlines/config.py`**: set `MOSAIC_DATETIME` to
-   `1999/2026` and `VECTOR_END_YEAR` to `2026`, and bump the patch of
-   `VERSION`.
-   Tag and push for a new image.
-3. **Rewrite the recent mosaics**. Years outside `MOSAIC_DATETIME` stop with
-   an error, which catches an image built before step 2:
-
-   ```bash
-   argo submit .argo/raster.yml \
-     -p years=2025_2026 -p overwrite=True
-   ```
-
-4. **Make the coastlines** for every tile. The output path includes the end
-   year, so every tile runs again:
-
-   ```bash
-   argo submit .argo/vector.yml
-   ```
-
-5. **Merge, validate and publish**, as in steps 5 to 7 above.
 
 ## Validating a release
 
@@ -302,9 +199,7 @@ wrongly masked as cloud.
    The classes and which of them count as cloud are set in
    `scripts/cloud_model/fit_model.py`.
 3. **Commit the GeoPackage**, bump the patch of `VERSION`, and make a
-   coastlines release (step 4 onwards of
-   [Running everything from scratch](#running-everything-from-scratch)).
-   The coastlines workflow fits a new model with the new points.
+   coastlines release. The coastlines workflow fits a new model with the new points.
 
 ## Other tools
 
