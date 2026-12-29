@@ -9,7 +9,6 @@ from dep_coastlines.common import coastlineItemPath
 from dep_coastlines.config import (
     HTTPS_PREFIX,
     VECTOR_DATASET_ID,
-    VECTOR_DATETIME,
 )
 from dep_coastlines.grid import grid_is_built
 
@@ -45,13 +44,14 @@ def test_shift_line_longitudes_keeps_points():
 
 def test_shift_line_longitudes_matches_dep_tools_without_empty_parts(
     existing_vector_version,
+    existing_vector_years,
 ):
     """Tile 66,21 has shorelines that cross the antimeridian. Without empty
     parts, the result is the same as before."""
     if not grid_is_built():
         pytest.skip("the analysis grid is not built on S3")
     itempath = coastlineItemPath(
-        VECTOR_DATASET_ID, existing_vector_version, VECTOR_DATETIME
+        VECTOR_DATASET_ID, existing_vector_version, existing_vector_years
     )
     # dep_tools types the tile id as a 1-tuple
     tile_path = itempath.stac_path((66, 21))  # pyright: ignore[reportArgumentType]

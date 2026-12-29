@@ -40,6 +40,13 @@ def existing_vector_version() -> str:
 
 
 @pytest.fixture(scope="session")
+def existing_vector_years() -> str:
+    """The full period of `existing_vector_version`, so tests don't depend on
+    the current years having been run."""
+    return EXISTING_VECTOR_YEARS
+
+
+@pytest.fixture(scope="session")
 def existing_mosaic_version() -> str:
     """A mosaic version that is on S3, so tests don't depend on the current
     version having been run. The cloud model of the same version is in the

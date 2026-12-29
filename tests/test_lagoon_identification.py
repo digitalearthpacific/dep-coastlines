@@ -130,6 +130,7 @@ def test_load_water_index_is_none_outside_the_grid(atolls):
 
 def test_median_water_index_takes_tiles_with_different_years(
     existing_vector_version,
+    existing_vector_years,
 ):
     """Tile 27,50 has a band for each of 27 years and tile 27,51, which it
     overlaps, has 26 (no 2003). Loading both in one go asked 27,51 for a 27th
@@ -137,8 +138,12 @@ def test_median_water_index_takes_tiles_with_different_years(
     if not grid_is_built():
         pytest.skip("the analysis grid is not built on S3")
     # The tile with more years first, as that order failed
-    more_years = _tile_item((27, 50), version=existing_vector_version)
-    fewer_years = _tile_item((27, 51), version=existing_vector_version)
+    more_years, fewer_years = (
+        _tile_item(
+            tile, version=existing_vector_version, datetime=existing_vector_years
+        )
+        for tile in [(27, 50), (27, 51)]
+    )
     assert more_years is not None and fewer_years is not None
     items = [more_years, fewer_years]
     band_counts = [

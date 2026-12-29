@@ -57,7 +57,7 @@ We have adapted the algorithms where necessary to account for differences in the
   boundaries from the Flanders Marine Institute
   ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 - **Cloud model training points**: labelled by the project team, kept in
-  in `scripts/cloud_model/cloud_model_training_points.gpkg`.
+  `scripts/cloud_model/cloud_model_training_points.gpkg`.
 - **Areas to exclude**: drawn by the project team where coastlines are
   known to be wrong (e.g. inland water, lava flows), in
   `data/areas_to_exclude.gpkg`. Shorelines and rates of change points in

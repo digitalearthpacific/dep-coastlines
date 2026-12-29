@@ -226,14 +226,17 @@ def load_water_index(parts: gpd.GeoSeries) -> xr.Dataset | None:
     return _median_water_index(items, area, crs)
 
 
-def _tile_item(tile: tuple, version: str = VECTOR_VERSION) -> Item | None:
+def _tile_item(
+    tile: tuple, version: str = VECTOR_VERSION, datetime: str = VECTOR_DATETIME
+) -> Item | None:
     """The STAC Item of a tile's coastlines, or None if the tile has none.
 
     Args:
         tile: The tile's (column, row).
         version: The coastlines version.
+        datetime: The full period of the coastlines, e.g. "1999/2025".
     """
-    itempath = coastlineItemPath(VECTOR_DATASET_ID, version, VECTOR_DATETIME)
+    itempath = coastlineItemPath(VECTOR_DATASET_ID, version, datetime)
     try:
         return Item.from_file(f"{HTTPS_PREFIX}/{itempath.stac_path(tile)}")
     # pystac wraps the HTTP error of a missing file in a plain Exception.
