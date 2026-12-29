@@ -17,8 +17,8 @@ spec:
     effect: NoSchedule
   arguments:
     parameters:
+    # Required: an image built from this code (see the README)
     - name: image-tag
-      value: "s2-validation-7"
   templates:
   - name: loop-map-ocm
     retryStrategy:
@@ -43,15 +43,19 @@ spec:
       image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
       imagePullPolicy: IfNotPresent
       resources:
-        requests: 
+        requests:
           memory: 100Mi
           cpu: 1.0
       command: [ python ]
       args:
-        - dep_coastlines/validation/s2_annual_composites.py
+        - validation/data_prep/s2_annual_composites.py
         - tiles-and-years
         - --output-json
         - "True"
+      # The script imports validation.util from the repository root
+      env:
+        - name: PYTHONPATH
+          value: "/code"
   - name: process-item
     inputs:
       parameters:
@@ -61,7 +65,7 @@ spec:
       image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
       imagePullPolicy: IfNotPresent
       resources:
-        requests: 
+        requests:
           memory: 64Gi
           cpu: 8.0
         limits:
@@ -69,10 +73,12 @@ spec:
           memory: 96Gi
       command: [ python ]
       args:
-        - dep_coastlines/validation/s2_annual_composites.py
+        - validation/data_prep/s2_annual_composites.py
         - create-mosaic
         - "{{ inputs.parameters.tile }}"
         - "{{ inputs.parameters.year }}"
       env:
+        - name: PYTHONPATH
+          value: "/code"
         - name: DASK_ARRAY__RECHUNK__METHOD
           value: "tasks"

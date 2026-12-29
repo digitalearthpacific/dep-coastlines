@@ -1,20 +1,18 @@
 from pathlib import Path
-import requests
+from typing import cast
 
-from dea_tools.spatial import xr_vectorize
-from coastlines.raster import tide_cutoffs
 import geopandas as gpd
 import pandas as pd
+import requests
+from dea_tools.spatial import xr_vectorize
 from timezonefinder import TimezoneFinder
-from xarray import concat
 
-from dep_coastlines.config import CURRENT_COASTLINES_OUTPUT
-from dep_coastlines.validation.util import make_tides
-from dep_coastlines.grid import buffered_grid as grid
+from dep_coastlines.common import continental_gpkg
+from dep_coastlines.grid import buffered_grid
+from validation.util import make_tides, mean_tide_cutoffs
 
 VALID_AREAS_OUTPUT_DIR = Path("data/validation/valid_areas/nrcs_ortho")
 VALIDATION_LINES_OUTPUT_DIR = Path("data/validation/validation_lines/nrcs_ortho")
-COASTLINES = gpd.read_file(CURRENT_COASTLINES_OUTPUT)
 
 OVERWRITE = True
 
@@ -32,7 +30,11 @@ def load_metadata(name):
     gjson = resp.json()
 
     features = gpd.GeoDataFrame.from_features(gjson, crs=crs)
-    return features.overlay(grid.to_crs(features.crs).reset_index(), how="intersection")
+    return features.overlay(
+        # reset_index keeps the GeoDataFrame type, but is annotated as DataFrame
+        cast(gpd.GeoDataFrame, buffered_grid().to_crs(crs).reset_index()),
+        how="intersection",
+    )
 
 
 def set_timestamp(gdf):
@@ -53,19 +55,7 @@ def set_timestamp(gdf):
 
 
 def areas_near_mean_tide(gdf):
-    mins = []
-    maxes = []
-    for _, row in gdf.iterrows():
-        agdf = gpd.GeoDataFrame([row], crs=gdf.crs)
-        all_time = pd.date_range(start="1984", end="2025", freq="16d").tolist()
-        tides = make_tides(agdf, crs=3832, time=all_time)
-        amin, amax = tide_cutoffs(ds=None, tides_da=tides)
-        mins.append(amin.expand_dims(id=1))
-        maxes.append(amax.expand_dims(id=1))
-
-    # I assume that areas won't overlap, but we might need to consider that
-    tide_cutoff_min_lr = concat(mins, dim="id").mean(dim="id")
-    tide_cutoff_max_lr = concat(maxes, dim="id").mean(dim="id")
+    tide_cutoff_min_lr, tide_cutoff_max_lr = mean_tide_cutoffs(gdf)
     gdf["time"] = gdf.time_start
     this_early_tide = make_tides(gdf.iloc[[0]], tide_cutoff_min_lr.odc.crs)
     gdf["time"] = gdf.time_end
@@ -83,13 +73,18 @@ def areas_near_mean_tide(gdf):
     return gdf.overlay(valid_areas_gdf.to_crs(gdf.crs), how="intersection")
 
 
-def areas_with_coastlines(gdf, coastlines=COASTLINES):
+def areas_with_coastlines(gdf):
     if len(gdf) > 0:
+        # A fixed version, so the validation areas don't depend on the
+        # version being validated
+        coastlines = gpd.read_file(
+            continental_gpkg("0-7-0-54"), layer="shorelines_annual", bbox=gdf
+        )
         year = pd.DatetimeIndex(gdf.acq_date)[0].year
         return (
             gpd.sjoin(
                 gdf.to_crs(coastlines.crs),
-                coastlines[coastlines.year == year],
+                coastlines.loc[coastlines.year == year],
                 how="left",
             )
             .drop_duplicates("catalog_id")
@@ -132,7 +127,8 @@ if __name__ == "__main__":
             output.to_file(output_file)
             lines_file = VALIDATION_LINES_OUTPUT_DIR / f"{name}.gpkg"
             empty_lines_gdf = gpd.GeoDataFrame(
-                columns=["geometry", "digitiser_name"],
+                # pandas type hints reject a plain list here
+                columns=pd.Index(["geometry", "digitiser_name"]),
                 crs=output.crs,
             )
             empty_lines_gdf.to_file(

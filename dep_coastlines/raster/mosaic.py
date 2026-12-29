@@ -1,6 +1,6 @@
 """This module contains functionality to create annual tide-corrected mosaics."""
 
-from typing import Iterable, Tuple
+from typing import Iterable, Tuple, cast
 
 import geopandas as gpd
 from dep_tools.exceptions import NoOutputError
@@ -9,24 +9,37 @@ from dep_tools.processors import LandsatProcessor
 from dep_tools.utils import scale_to_int16
 from xarray import DataArray, Dataset
 
-from dep_coastlines.tide_utils import filter_by_tides
 from dep_coastlines.raster.water_indices import twndwi
+from dep_coastlines.tide_utils import filter_by_tides
 
 
 class MosaicProcessor(LandsatProcessor):
     """Create a tide-filtered annual mosaic."""
 
-    def __init__(self, all_tides: Dataset, **kwargs):
+    def __init__(self, all_tides: DataArray, **kwargs):
         """Create the Processor.
 
         Args:
-            all_tides: A dataset containing tidal data for all times.
+            all_tides: Tide heights for all times.
             **kwargs: Passed to :class:`dep_tools.processors.LandsatProcessor`.
+
+        Raises:
+            ValueError: If `scale_and_offset` is False.
         """
-        super().__init__(**kwargs)
+        # Always scale to reflectance (0-1), since the nir cutoff in twndwi
+        # and the 10,000 output multiplier expect it.
+        if not kwargs.pop("scale_and_offset", True):
+            raise ValueError(
+                "MosaicProcessor always scales Landsat data to reflectance, "
+                "so scale_and_offset cannot be False."
+            )
+        super().__init__(scale_and_offset=True, **kwargs)
         self._tides = all_tides
 
-    def process(self, xr: Dataset, area: gpd.GeoDataFrame) -> Dataset | None:
+    # Unlike the base class, this also takes the area to clip to
+    def process(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, xr: Dataset, area: gpd.GeoDataFrame
+    ) -> Dataset | None:
         """Create the mosaic.
 
         The input data is clipped to the area, then cloud-masked. Masks
@@ -60,6 +73,7 @@ class MosaicProcessor(LandsatProcessor):
         """
         # Clip the input to the given area, to reduce computation size
         # for tiles with limited coastal areas.
+        assert xr.rio.crs is not None
         xr = xr.rio.clip(
             area.to_crs(xr.rio.crs).geometry,
             all_touched=True,
@@ -67,12 +81,13 @@ class MosaicProcessor(LandsatProcessor):
             drop=True,
         )
         # Do the cloud mask first before scale and offset are done
-        xr = super().process(mask_clouds_by_day(xr)).drop_duplicates(...)
+        # The base class returns the same type it is given
+        xr = cast(Dataset, super().process(mask_clouds_by_day(xr))).drop_duplicates(...)
         self._tides["time"] = self._tides.time.astype(xr.time.dtype)
         xr = filter_by_tides(xr, self._tides)
 
         # In case we filtered out all the data
-        if not "time" in xr.coords or len(xr.time) == 0:
+        if "time" not in xr.coords or len(xr.time) == 0:
             raise NoOutputError
 
         # Limit to one reading per day. This can be accomplished by
@@ -81,18 +96,17 @@ class MosaicProcessor(LandsatProcessor):
         xr.coords["time"] = xr.time.dt.floor("1D")
         xr = xr.groupby("time").first().drop_vars(["qa_pixel"])
 
-        # This is the nir cutoff for water / land established in
-        # https://doi.org/10.1186/s42834-019-0016-5
-        cutoff = 0.128 if self.scale_and_offset else 1280.0
-        xr["twndwi"] = twndwi(xr, nir_cutoff=cutoff)
+        xr["twndwi"] = twndwi(xr)
         output = xr.median("time", keep_attrs=True)
         output_mad = mad(xr, output).astype("float32")
 
         output_mad = output_mad.rename(
-            dict((variable, variable + "_mad") for variable in output_mad)
+            dict((variable, f"{variable}_mad") for variable in output_mad)
         )
         output = output.merge(output_mad)
-        output["count"] = xr.nir08.count("time").fillna(0).astype("int16")
+        output["count"] = (
+            xr.nir08.count("time", keep_attrs=False).fillna(0).astype("int16")
+        )
         output["twndwi_stdev"] = xr.twndwi.std("time", keep_attrs=True).astype(
             "float32"
         )
@@ -146,11 +160,11 @@ def mask_clouds_by_day(
         return xr
 
 
-def mad(da: DataArray, median_da: DataArray) -> DataArray:
+def mad(da: Dataset, median_da: Dataset) -> Dataset:
     """Calculate median absolute deviation (MAD).
 
     Args:
-        da: A DataArray with a "time" dimension.
+        da: A Dataset with a "time" dimension.
         median_da: The median of that array, over time.
 
     Returns:

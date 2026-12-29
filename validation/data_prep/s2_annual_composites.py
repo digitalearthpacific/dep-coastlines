@@ -1,25 +1,25 @@
-from itertools import product
 import json
-from pathlib import Path
 import sys
+from itertools import product
+from pathlib import Path
 from typing import Annotated
 
+import geopandas as gpd
+import odc.stac
+import pandas as pd
+import rioxarray
+import typer
 from coastlines.raster import tide_cutoffs
 from dask.distributed import Client as DaskClient
 from dep_tools.aws import object_exists, write_to_s3
 from dep_tools.parsers import bool_parser
 from dep_tools.s2_utils import mask_clouds
 from eo_tides import pixel_tides as eo_pixel_tides
-import geopandas as gpd
 from numpy.dtypes import DateTime64DType
-import odc.stac
-import pandas as pd
 from pystac_client import Client
-import rioxarray
 from shapely import box
-import typer
 
-
+from dep_coastlines.config import TIDE_MODEL
 from validation.util import make_tides
 
 CHUNK_SIZE = 8192
@@ -74,7 +74,7 @@ def filter_by_tides(ds):
         resample=False,
         resolution=3300,
         directory="data/raw/tidal_models",
-        model="FES2022_load",
+        model=TIDE_MODEL,
     )
     # 1st argument not used
     tide_cutoff_min, tide_cutoff_max = tide_cutoffs(ds=None, tides_da=all_tides)
@@ -93,7 +93,7 @@ def filter_by_tides(ds):
         dask_chunks=(CHUNK_SIZE, CHUNK_SIZE),
         dask_compute=False,
         directory="data/raw/tidal_models",
-        model="FES2022_load",
+        model=TIDE_MODEL,
     )
 
     tide_bool = (ds_tides >= tide_cutoff_min_hr) & (ds_tides <= tide_cutoff_max_hr)
@@ -112,7 +112,8 @@ def create_mosaic(tile: str, year: str):
         s2 = filter_by_tides(s2)
 
         output = (
-            mask_clouds(s2)
+            # mask_clouds works on Datasets, though only annotated for DataArrays
+            mask_clouds(s2)  # pyright: ignore[reportArgumentType]
             .where((ocm.mask == 0) & (s2 != 0))[["red", "green", "blue"]]
             .median(dim="time")
         )
@@ -127,8 +128,23 @@ def create_mosaic(tile: str, year: str):
 
 @app.command()
 def tiles_and_years(
-    output_json: Annotated[str, typer.Option(parser=bool_parser)] = False,
+    output_json: Annotated[str, typer.Option(parser=bool_parser)] = "False",
 ):
+    output = _tiles_and_years()
+    return (
+        json.dump([{"tile": tile, "year": year} for tile, year in output], sys.stdout)
+        if output_json
+        else output
+    )
+
+
+def main():
+    for tile, year in _tiles_and_years():
+        create_mosaic(tile, str(year))
+
+
+def _tiles_and_years():
+    """All combinations of the selected tiles and years."""
     selected_tiles = [
         "59NLG",
         "56MKU",
@@ -150,17 +166,7 @@ def tiles_and_years(
         "60LYR",
     ]
     years = range(2017, 2025)
-    output = product(selected_tiles, years)
-    return (
-        json.dump([{"tile": tile, "year": year} for tile, year in output], sys.stdout)
-        if output_json
-        else output
-    )
-
-
-def main():
-    for tile, year in tiles_and_years():
-        create_mosaic(tile, str(year))
+    return product(selected_tiles, years)
 
 
 if __name__ == "__main__":

@@ -8,49 +8,46 @@ spec:
   podGC:
     strategy: OnWorkflowSuccess
     deleteDelayDuration: 600s
-  parallelism: 100
+  parallelism: 200
   podMetadata:
     labels:
       app: coastlines
     annotations:
       karpenter.sh/do-not-disrupt: "true"
+  # Run on DEP's spot data-processing nodes, which are tagged for cost reporting
   nodeSelector:
-    karpenter.sh/capacity-type: "spot"
+    dep/workload: data-processing
+  tolerations:
+    - key: dep/workload
+      operator: Equal
+      value: data-processing
+      effect: NoSchedule
+  dnsConfig:
+    options:
+      - name: ndots
+        value: "2"
+  # Versions and years come from dep_coastlines/config.py in the image.
   arguments:
     parameters:
-    - name: code-file
-      value: "src/create_coastlines.py"
-    - name: version
-      value: "0.8.4dev4"
+    # Required: an image built from this code (see the README)
     - name: image-tag
-      value: "v0.8.4dev4"
     - name: dataset-id
       value: "coastlines/interim/coastlines"
-    - name: start-year
-      value: "1999"
-    - name: end-year
-      value: "2025"
 
   templates:
   - name: workflow-entrypoint
-    podSpecPatch: |
-      containers:
-        - name: main
-          resources:
-            limits:
-              memory: "{{=(sprig.int(retries) * 32) + 64}}Gi"
     dag:
       tasks:
+        # Fit the cloud model for this mosaic version, if not already done
+        - name: fit-model
+          template: fit-model
         - name: generate-ids
+          depends: fit-model.Succeeded
           template: generate
           arguments:
             parameters:
-              - name: overwrite-logs
-                value: "False"
-              - name: filter-using-log
+              - name: skip-completed
                 value: "True"
-              - name: filter-existing-stac-items
-                value: "False"
         - name: process-id
           depends: generate-ids.Succeeded
           template: process
@@ -61,39 +58,50 @@ spec:
             - name: row
               value: "{{item.row}}"
           withParam: "{{ tasks.generate-ids.outputs.result }}"
-  - name: generate
-    inputs:
-      parameters:
-      - name: overwrite-logs
-      - name: filter-using-log
-      - name: filter-existing-stac-items
+  - name: fit-model
     container:
       image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
       imagePullPolicy: IfNotPresent
       resources:
-        requests: 
+        requests:
+          memory: 16Gi
+          cpu: 4
+      command: [ python ]
+      args:
+        - scripts/cloud_model/fit_model.py
+  - name: generate
+    inputs:
+      parameters:
+      - name: skip-completed
+    container:
+      image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
           memory: 4Gi
           cpu: 2
       command: [ python ]
       args:
-        - src/print_tasks.py
+        - scripts/print_tasks.py
         - --dataset-id
         - "{{ workflow.parameters.dataset-id }}"
-        - --datetime
-        - "{{ workflow.parameters.start-year }}/{{ workflow.parameters.end-year }}"
-        - --version
-        - "{{ workflow.parameters.version }}"
-        - --overwrite-logs
-        - "{{ inputs.parameters.overwrite-logs }}"
-        - --filter-using-log
-        - "{{ inputs.parameters.filter-using-log }}"
-        - --filter-existing-stac-items
-        - "{{ inputs.parameters.filter-existing-stac-items }}"
+        - --skip-completed
+        - "{{ inputs.parameters.skip-completed }}"
 
   - name: process
     retryStrategy:
       limit: "3"
       retryPolicy: "Always"
+    # 32Gi, then 64Gi, 96Gi and 128Gi for later tries. Request equals limit so
+    # nodes aren't overpacked by pods using more than they asked for.
+    podSpecPatch: |
+      containers:
+        - name: main
+          resources:
+            requests:
+              memory: "{{=(sprig.int(retries) * 32) + 32}}Gi"
+            limits:
+              memory: "{{=(sprig.int(retries) * 32) + 32}}Gi"
     inputs:
       parameters:
       - name: column
@@ -102,25 +110,19 @@ spec:
       image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
       imagePullPolicy: IfNotPresent
       resources:
-        requests: 
+        requests:
           cpu: 4
           memory: 32Gi
         limits:
           cpu: 8
-          memory: 64Gi
+          memory: 32Gi
       command: [ python ]
       args:
-        - "{{ workflow.parameters.code-file }}"
+        - scripts/create_coastlines.py
         - --column
         - "{{ inputs.parameters.column }}"
         - --row
         - "{{ inputs.parameters.row }}"
-        - --version
-        - "{{ workflow.parameters.version }}"
-        - --start-year
-        - "{{ workflow.parameters.start-year }}"
-        - --end-year
-        - "{{ workflow.parameters.end-year }}"
       env:
         - name: DASK_ARRAY__RECHUNK__METHOD
           value: "tasks"

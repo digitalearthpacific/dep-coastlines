@@ -1,48 +1,49 @@
-"""
-This is a work-in-progress script to "post-process" water index data before
-vectorizing. The functionality here is part of the vectorization code from the
-DEA and DEAfrica work, but it is primarily raster based, hence the name.
-The actual vectorization (using subpixel_contours) may or may not belong here,
-so things may move around / get renamed some in the coming weeks.
+"""Extract annual coastlines and rates of change from water index mosaics.
 
-Please refer to raster_cleaning.py for specific functions.
+:class:`Cleaner` takes the annual mosaics through cloud masking and raster
+cleaning (see :mod:`dep_coastlines.raster.cleaning`), traces a coastline for
+each year and measures how it moves over time. :func:`calculate_roc_stats`
+adds summary statistics to the rates of change, after the per-tile outputs
+are merged.
 """
 
+from functools import partial
 from pathlib import Path
-from typing import Tuple
+from typing import cast
 
+import fsspec
 import geohash
 import geopandas as gpd
+import numpy as np
+import shapely
 from coastlines.vector import (
     all_time_stats,
     annual_movements,
     calculate_regressions,
     certainty_masking,
     contour_certainty,
-    points_on_line,
     region_atttributes,
 )
 from dea_tools.spatial import subpixel_contours
 from dep_tools.processors import Processor
-from dep_tools.task import (
-    NoOutputError,
-)
-from geopandas import GeoDataFrame
+from dep_tools.task import NoOutputError
 from joblib import load
-from numpy import isfinite
-from odc.algo import mask_cleanup
+from pandas import DataFrame
+from shapely import box
 from xarray import DataArray, Dataset
 
 from dep_coastlines.cloud_model.predictor import ModelPredictor
-from dep_coastlines.config import CLOUD_MODEL_FILE
+from dep_coastlines.config import (
+    CLOUD_MODEL_URL,
+    HTTPS_PREFIX,
+    MINIMUM_VALID_OBSERVATIONS,
+    OUTPUT_CRS,
+)
 from dep_coastlines.raster.cleaning import (
-    define_analysis_zone,
-    map_inland_water,
     fill_with_nearby_dates,
-    load_gadm_land,
-    load_land_additions,
-    remove_disconnected_areas,
-    smooth_gaussian,
+    mask_to_coastal_zone,
+    prepare_water_index,
+    water_index_medians,
 )
 
 
@@ -52,32 +53,30 @@ class Cleaner(Processor):
     def __init__(
         self,
         water_index: str = "twndwi",
-        initial_year: int = 1999,
-        model_file: Path | str | None = CLOUD_MODEL_FILE,
+        model_file: Path | str | None = CLOUD_MODEL_URL,
     ):
         """Initialize a :class:`Processor` to clean mosaics and derive coastlines.
 
         Args:
             water_index: The name of the water index variable to use.
-            initial_year: Passed to :func:`all_time_stats`, used to calculate
-                `nsm` variable in rates of change calculates.
-            model_file: An optional file containing a :class:`BaseEstimator`
-                object, used to perform cloud masking on the annual mosaics.
+            model_file: An optional local path or URL of a fitted cloud model,
+                used to perform cloud masking on the annual mosaics.
         """
         super().__init__()
         self.water_index_name = water_index
-        self.initial_year = initial_year  # for points
         self.model = (
-            ModelPredictor(load(model_file)) if model_file is not None else None
+            ModelPredictor(_load_model(model_file)) if model_file is not None else None
         )
 
-    def process(
-        self, input: list[Dataset]
-    ) -> Tuple[Dataset, GeoDataFrame, GeoDataFrame | None]:
+    # The dep_tools base method is unannotated, so pyright infers it returns None
+    def process(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, input_data: Dataset | list[Dataset]
+    ) -> tuple[Dataset, gpd.GeoDataFrame, gpd.GeoDataFrame | None]:
         """Clean the input mosaics and perform coastline extraction.
 
         Args:
-            input: An :class:`xarray.Dataset` with coordinates "x", "y" and
+            input_data: An :class:`xarray.Dataset`, or a list of them with
+                the annual mosaics first, with coordinates "x", "y" and
                 "year" and (minimally) the variable named by `water_index`,
                 `<water_index>_mad`, `count`, `nirwi`, `mndwi`, & `ndwi`.
                 It also must contain any variables used in the model
@@ -92,116 +91,42 @@ class Cleaner(Processor):
         """
         # Apply cloud mask
         if self.model is not None:
-            output, _ = self.model.apply_mask(input)
+            output = self.model.apply_mask(input_data)
         else:
-            output = input
+            # Without the model, only the annual mosaics are used
+            output = input_data[0] if isinstance(input_data, list) else input_data
 
         # Fill missing data
         output = fill_with_nearby_dates(output)
 
         # Remove variables we no longer need and load data into memory.
         variation_var = self.water_index_name + "_mad"
-        variables_to_keep = set(
-            [
-                self.water_index_name,
-                variation_var,
-                "count",
-                "ndwi",
-                "mndwi",
-                "nirwi",
-            ]
-        )
+        variables_to_keep = [
+            self.water_index_name,
+            variation_var,
+            "count",
+            "ndwi",
+            "mndwi",
+            "nirwi",
+        ]
         output = output[variables_to_keep].compute()
 
-        # Remove any infinite values from water index and apply smoothing.
-        water_index = (
-            output[self.water_index_name]
-            .where(lambda wi: isfinite(wi))
-            .groupby("year")
-            .map(smooth_gaussian)
-            .rio.write_crs(output[self.water_index_name].rio.crs)
+        # Only the medians of the other water indices are used, so drop them
+        # to free memory for the steps below
+        medians = water_index_medians(output)
+        output = output.drop_vars(list(medians.data_vars))
+
+        water_index = prepare_water_index(output[self.water_index_name])
+        water_index = mask_to_coastal_zone(water_index, medians)
+
+        coastlines = extract_coastlines(
+            water_index, output.rename({variation_var: "stdev"})
         )
-
-        # Since we are operating using a buffer around the gadm boundary (see grid.py),
-        # there are a lot of inland areas which we need to make sure are coded as land.
-        # This is most important when we are detecting inland water below.
-        gadm_land = load_gadm_land(output)
-
-        # places missed likely because they only appeared in portions
-        # of the time period (like e.g. volcanos).
-        land_additions = load_land_additions(water_index)
-
-        # Erode gadm land significantly to ensure land-ocean boundaries which are
-        # mismapped (include too much land) is not included.
-        core_land = (
-            mask_cleanup(gadm_land, mask_filters=[("erosion", 60)]) | land_additions
-        )
-
-        # Define consensus land across all years by using all water indices
-        consensus_land = (
-            (output.ndwi.median(dim="year", skipna=True) < 0)
-            & (output.mndwi.median(dim="year", skipna=True) < 0)
-            & (output.nirwi.median(dim="year", skipna=True) < 0)
-        ) | core_land
-
-        # Define candidate land as areas identified as land in this year's data.
-        # This contains land, but also likely some areas misidentified due to
-        # clouds that were not masked, etc. These areas will be further filtered.
-        candidate_land = water_index < 0
-
-        # Identify land areas connected in some way to consensus areas.
-        connected_areas = remove_disconnected_areas(consensus_land, candidate_land)
-
-        # Define consensus land for each year as known land areas or places
-        # connected to it.
-        annual_consensus_land = core_land | connected_areas
-
-        # Next, expand the analysis zone to include a collar of water, so
-        # the coastline extraction can work. This is accomplished by iteratively
-        # dilating land.
-        analysis_zone = define_analysis_zone(
-            core_land=annual_consensus_land,
-            water_index=water_index,
-        )
-
-        # Mask areas outside the analysis zone
-        water_index = water_index.where(analysis_zone)
-
-        # Now remove inland water, defined as places not connected to the ocean.
-
-        # First, define consensus ocean as the inverse of a liberal definition of land.
-        # We use gadm as it doesn't generally include inland water bodies,
-        # (though sometimes it includes rivers (PNG & Fiji) as they are connected
-        # to the ocean, and will be handled during certainty masking)
-        # We also include consensus land, which may include areas not in gadm.
-        consensus_ocean = ~(consensus_land | gadm_land)
-        annual_inland_water = map_inland_water(consensus_ocean, water_index)
-        water_index = water_index.where(~annual_inland_water)
-
-        # Perform coastline delineation.
-        coastlines = subpixel_contours(
-            water_index,
-            dim="year",
-            min_vertices=5,
-        )
-
-        if len(coastlines) == 0:
-            raise NoOutputError("no coastlines created; water index may be empty")
-
-        # Now post-process coastlines. Add certainty attributes, calculate
-        # rates of change, and add any other attributes.
-        certainty_masks = certainty_masking(
-            output.rename({variation_var: "stdev"}), stdev_threshold=0.3
-        )
-        coastlines = contour_certainty(
-            coastlines.set_index("year"), certainty_masks
-        ).reset_index()
 
         roc_points = calculate_rates_of_change(
             contours=coastlines,
             water_index=output[self.water_index_name],
             water_index_name=self.water_index_name,
-            initial_year=self.initial_year,
         )
 
         coastlines, roc_points = add_attributes(coastlines, roc_points)
@@ -215,64 +140,59 @@ class Cleaner(Processor):
         )
 
 
-def calculate_roc_stats(
-    ratesofchange: gpd.GeoDataFrame,
-    initial_year: int,
-    minimum_valid_observations: int = 15,
-):
-    """Calculate rates of change statistics.
+def _load_model(model_file: Path | str):
+    """Load a fitted cloud model from a local path or URL.
 
-    This is a wrapper around :func:`coastlines.vector.all_time_stats` that
-    also calculates certainty.
+    Raises:
+        FileNotFoundError: If there is no model at `model_file`.
+    """
+    try:
+        with fsspec.open(str(model_file), "rb") as file:
+            return load(file)
+    except FileNotFoundError as error:
+        raise FileNotFoundError(
+            f"No cloud model at {model_file}. Each release needs its own "
+            "model, fitted by scripts/cloud_model/fit_model.py once the "
+            "mosaics are made. The coastlines workflow runs it first."
+        ) from error
+
+
+def extract_coastlines(water_index: DataArray, mosaics: Dataset) -> gpd.GeoDataFrame:
+    """Trace a coastline for each year and add certainty attributes.
 
     Args:
-        ratesofchange: Rates of change points.
-        initial_year: Passed to :func:`vector.coastlines.all_time_stats`.
-        minimum_valid_observations: The minimum number of observations
-            needed for valid statistics.
+        water_index: The masked water index, with dims x, y & year. The
+            coastline is where it crosses zero.
+        mosaics: Mosaics with the variables `stdev` (the variation of the
+            water index) and `count`, used to flag uncertain coastlines.
 
     Returns:
-        The rates of change points with additional columns "valid_obs",
-        "valid_span", "sce", "nsm", "max_year", "min_year", and "certainty".
+        Coastlines with a "year" and "certainty" column.
+
+    Raises:
+        NoOutputError: If no coastlines are found.
     """
-    stats_list = ["valid_obs", "valid_span", "sce", "nsm", "max_year", "min_year"]
-    ratesofchange[stats_list] = ratesofchange.apply(
-        lambda x: all_time_stats(x, initial_year=initial_year), axis=1
+    coastlines = subpixel_contours(
+        water_index,
+        dim="year",
+        min_vertices=5,
     )
 
-    # Initialize certainty column.
-    ratesofchange["certainty"] = "good"
-    # for now, leaving out "offshore_islands" category, as most of the study
-    # area would be in there. However, consider (if available) breakdowns
-    # like "atolls", "volcanic", etc
+    if len(coastlines) == 0:
+        raise NoOutputError("no coastlines created; water index may be empty")
 
-    # These would need to be mapped.
-    # ratesofchange_gdf.loc[
-    #    rocky_shoreline_flag(ratesofchange_gdf, geomorphology_gdf), "certainty"
-    # ] = "likely rocky coastline"
-
-    # Other things to consider:
-    # tidal flats
-    # reefs
-
-    ratesofchange.loc[ratesofchange.rate_time.abs() > 200, "certainty"] = (
-        "extreme value (> 200 m)"
+    certainty_masks = certainty_masking(mosaics, stdev_threshold=0.3)
+    # pandas types set_index and reset_index as returning a DataFrame
+    return cast(
+        gpd.GeoDataFrame,
+        contour_certainty(coastlines.set_index("year"), certainty_masks).reset_index(),
     )
-
-    ratesofchange.loc[ratesofchange.angle_std > 30, "certainty"] = (
-        "high angular variability"
-    )
-    ratesofchange.loc[
-        ratesofchange.valid_obs < minimum_valid_observations, "certainty"
-    ] = "insufficient observations"
-    return ratesofchange
 
 
 def calculate_rates_of_change(
     contours: gpd.GeoDataFrame,
     water_index: DataArray,
     water_index_name: str,
-    initial_year: int,
 ) -> gpd.GeoDataFrame:
     """Calculate rates of change points for the given contours.
 
@@ -284,17 +204,19 @@ def calculate_rates_of_change(
         water_index: The water index used to derive coastlines. This is used
             to determine directionality of rates of change points.
         water_index_name: The name of the water index.
-        initial_year:
 
     Returns:
         Rates of change points.
 
     """
+    # annual_movements selects the baseline year as an int
     water_index["year"] = water_index.year.astype(int)
+    # Years are strings from Cleaner, but ints when read from a GeoPackage
+    # (e.g. in validation). The baseline year lookup needs strings.
     contours.year = contours.year.astype(str)
     contours = contours.set_index("year")  # pyright: ignore[reportAssignmentType]
 
-    baseline_year = contours.index.astype(int).max().astype(str)
+    baseline_year = str(contours.index.astype(int).max())
     # Define points at 30-m intervals
     points_gdf = points_on_line(contours, baseline_year, distance=30)
     if points_gdf is not None and len(points_gdf) > 0:
@@ -306,8 +228,9 @@ def calculate_rates_of_change(
             water_index_name,
             max_valid_dist=5000,
         )
+    # Summary statistics and certainty are calculated after the continental
+    # merge, see calculate_roc_stats
     points_gdf = calculate_regressions(points_gdf)
-    points_gdf = calculate_roc_stats(points_gdf, initial_year)
 
     # Generate a geohash UID for each point and set as index
     uids = (
@@ -315,10 +238,7 @@ def calculate_rates_of_change(
         .apply(lambda x: geohash.encode(x.y, x.x, precision=10))
         .rename("uid")
     )
-    points_gdf = points_gdf.set_index(uids)
-
-    contours = contours.reset_index()
-    contours.year = contours.year.astype(int)
+    points_gdf.index = uids
     return points_gdf
 
 
@@ -330,24 +250,91 @@ def add_attributes(
     Currently the only attribute added is the three-letter country code
     for the economic exclusion zone within which the feature falls.
     """
-    eez = gpd.read_file(
-        "https://dep-public-staging.s3.us-west-2.amazonaws.com/aoi/country_boundary_eez.gpkg"
-    )
+    eez = gpd.read_file(f"{HTTPS_PREFIX}/aoi/country_boundary_eez.gpkg")
+    assert coastlines.crs is not None
+    min_x, min_y, max_x, max_y = coastlines.buffer(250).to_crs(OUTPUT_CRS).total_bounds
     these_areas = (
-        eez.to_crs(3832)
-        .clip(coastlines.buffer(250).to_crs(3832).total_bounds)
+        eez.to_crs(OUTPUT_CRS)
+        .clip(box(min_x, min_y, max_x, max_y))
         .to_crs(coastlines.crs)
     )
-    output_coastlines = region_atttributes(
-        coastlines.set_index("year"),
-        these_areas,
+    add_eez_territory = partial(
+        region_atttributes,
+        region_gdf=these_areas,
         attribute_col="ISO_Ter1",
         rename_col="eez_territory",  # pyright: ignore[reportArgumentType]
     )
-    output_roc_points = region_atttributes(
-        roc_points,
-        these_areas,
-        attribute_col="ISO_Ter1",
-        rename_col="eez_territory",  # pyright: ignore[reportArgumentType]
+    output_coastlines = add_eez_territory(coastlines.set_index("year"))
+    output_roc_points = add_eez_territory(roc_points)
+    # region_atttributes returns GeoDataFrames, but isn't annotated
+    return cast(
+        tuple[gpd.GeoDataFrame, gpd.GeoDataFrame],
+        (output_coastlines, output_roc_points),
     )
-    return output_coastlines, output_roc_points
+
+
+def calculate_roc_stats(
+    ratesofchange: DataFrame,
+    initial_year: int,
+    minimum_valid_observations: int = MINIMUM_VALID_OBSERVATIONS,
+) -> DataFrame:
+    """Calculate rates of change statistics and certainty.
+
+    The continental merge runs this on all points at once, so that every
+    point is judged against the full set of years. It can also be run on
+    any rates of change points, e.g. for validation.
+
+    Args:
+        ratesofchange: Rates of change points, as from
+            :func:`calculate_rates_of_change`.
+        initial_year: The first year of data, used as the base year for
+            net shoreline movement.
+        minimum_valid_observations: The number of years a point needs valid
+            observations for to be marked "good".
+
+    Returns:
+        The points with statistics and a "certainty" column added.
+    """
+    stats_list = ["valid_obs", "valid_span", "sce", "nsm", "max_year", "min_year"]
+    ratesofchange[stats_list] = ratesofchange.apply(
+        lambda x: all_time_stats(x, initial_year=initial_year), axis=1
+    )
+    ratesofchange["certainty"] = "good"
+    ratesofchange.loc[ratesofchange.rate_time.abs() > 200, "certainty"] = (
+        "extreme value (> 200 m)"
+    )
+    ratesofchange.loc[ratesofchange.angle_std > 30, "certainty"] = (
+        "high angular variability"
+    )
+    ratesofchange.loc[
+        ratesofchange.valid_obs < minimum_valid_observations, "certainty"
+    ] = "insufficient observations"
+    return ratesofchange
+
+
+def points_on_line(
+    gdf: gpd.GeoDataFrame, index, distance: int = 30
+) -> gpd.GeoDataFrame:
+    """Points every `distance` metres along the lines at `index`, joined into
+    one line.
+
+    Gives the same points as :func:`coastlines.vector.points_on_line`, which
+    measures each point from the start of the joined line. That took about
+    18 ms a point over all the Pacific's shorelines (39 minutes for the 1 km
+    hotspots). This finds each point's part first and measures only along it.
+
+    Args:
+        gdf: Lines, indexed by e.g. year.
+        index: The index value of the lines to use.
+        distance: The spacing of the points, in the units of the CRS.
+    """
+    line = gdf.loc[[index]].geometry.union_all()
+    parts = shapely.get_parts(line)
+    lengths = shapely.length(parts)
+    ends = np.cumsum(lengths)
+    starts = ends - lengths
+    distances = np.arange(0, int(line.length), distance)
+    # The part each distance falls in; one at the very end is on the last part
+    part = np.minimum(np.searchsorted(ends, distances, side="right"), len(parts) - 1)
+    points = shapely.line_interpolate_point(parts[part], distances - starts[part])
+    return gpd.GeoDataFrame(geometry=points, crs=gdf.crs)

@@ -14,24 +14,30 @@ spec:
       app: coastlines
     annotations:
       karpenter.sh/do-not-disrupt: "true"
+  # Run on DEP's spot data-processing nodes, which are tagged for cost reporting
   nodeSelector:
-    karpenter.sh/capacity-type: "spot"
-  hostAliases:
-    - ip: "18.239.199.126"
-      hostnames:
-        - "landsatlook.usgs.gov"
+    dep/workload: data-processing
+  tolerations:
+    - key: dep/workload
+      operator: Equal
+      value: data-processing
+      effect: NoSchedule
+  dnsConfig:
+    options:
+      - name: ndots
+        value: "2"
+  # Versions and years come from dep_coastlines/config.py in the image.
   arguments:
     parameters:
-    - name: code-file
-      value: "dep_coastlines/raster.py"
-    - name: version
-      value: "0.8.1"
+    # Required: an image built from this code (see the README)
     - name: image-tag
-      value: "mosaic.0.8.1.dev3"
     - name: dataset-id
       value: "coastlines/interim/mosaic"
-    - name: datetime
-      value: "1984/2025"
+    # Years to write, e.g. "2025_2026". Empty means every year.
+    - name: years
+      value: ""
+    # Set to "True" to replace existing mosaics. Tiles already marked
+    # complete are then run again too.
     - name: overwrite
       value: "False"
   templates:
@@ -42,16 +48,9 @@ spec:
           template: generate
           arguments:
             parameters:
-              - name: limit
-                value: "None"
-              - name: version
-                value: "{{ workflow.parameters.version }}"
-              - name: overwrite-logs
-                value: "False"
-              - name: filter-using-log
-                value: "True"
-              - name: filter-existing-stac-items
-                value: "False"
+              # Status files cover the full period, so overwrite runs every tile
+              - name: skip-completed
+                value: "{{= workflow.parameters.overwrite == 'True' ? 'False' : 'True' }}"
         - name: process-id
           depends: generate-ids.Succeeded
           template: process
@@ -61,8 +60,6 @@ spec:
               value: "{{item.column}}"
             - name: row
               value: "{{item.row}}"
-            - name: version
-              value: "{{ workflow.parameters.version }}"
             - name: load-before-write
               value: "True"
             - name: fail-on-read-error
@@ -71,74 +68,61 @@ spec:
   - name: generate
     inputs:
       parameters:
-      - name: version
-      - name: limit
-      - name: overwrite-logs
-      - name: filter-using-log
-      - name: filter-existing-stac-items
+      - name: skip-completed
     container:
       image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
       imagePullPolicy: IfNotPresent
       resources:
-        requests: 
+        requests:
           memory: 4Gi
           cpu: 2
       command: [ python ]
       args:
-        - dep_coastlines/task_utils.py
+        - scripts/print_tasks.py
         - --dataset-id
         - "{{ workflow.parameters.dataset-id }}"
-        - --datetime
-        - "{{ workflow.parameters.datetime }}"
-        - --version
-        - "{{ inputs.parameters.version }}"
-        - --limit
-        - "{{ inputs.parameters.limit }}"
-        - --overwrite-logs
-        - "{{ inputs.parameters.overwrite-logs }}"
-        - --filter-using-log
-        - "{{ inputs.parameters.filter-using-log }}"
-        - --filter-existing-stac-items
-        - "{{ inputs.parameters.filter-existing-stac-items }}"
+        - --skip-completed
+        - "{{ inputs.parameters.skip-completed }}"
 
   - name: process
     retryStrategy:
       limit: "3"
       retryPolicy: "Always"
+    # 32Gi, then 64Gi, then 96Gi for later tries. Request equals limit so
+    # nodes aren't overpacked by pods using more than they asked for.
     podSpecPatch: |
       containers:
         - name: main
           resources:
+            requests:
+              memory: "{{=sprig.min((sprig.int(retries) + 1) * 32, 96)}}Gi"
             limits:
-              memory: "{{=(sprig.int(retries) + 1) * 96}}Gi"
+              memory: "{{=sprig.min((sprig.int(retries) + 1) * 32, 96)}}Gi"
     inputs:
       parameters:
       - name: column
       - name: row
-      - name: version
       - name: load-before-write
       - name: fail-on-read-error
     container:
       image: "ghcr.io/digitalearthpacific/dep-coastlines:{{ workflow.parameters.image-tag }}"
       imagePullPolicy: IfNotPresent
       resources:
-        requests: 
-          memory: 48Gi
+        requests:
+          memory: 32Gi
           cpu: 4
         limits:
-          memory: 96Gi
+          memory: 32Gi
           cpu: 8
       command: [ python ]
       args:
-        - dep_coastlines/raster.py
+        - scripts/create_mosaic.py
         - --column
         - "{{ inputs.parameters.column }}"
         - --row
         - "{{ inputs.parameters.row }}"
-        - --version
-        - "{{ inputs.parameters.version }}"
-        - --date-range
-        - "{{ workflow.parameters.datetime }}"
+        - --years
+        - "{{ workflow.parameters.years }}"
         - --load-before-write
         - "{{ inputs.parameters.load-before-write }}"
         - --fail-on-read-error
@@ -148,3 +132,11 @@ spec:
       env:
         - name: DASK_ARRAY__RECHUNK__METHOD
           value: "tasks"
+        # GDAL's block cache defaults to 5% of the node's memory in every
+        # process and is never freed; 256 MB is plenty for one read at a time
+        - name: GDAL_CACHEMAX
+          value: "256"
+        # Return freed memory to the system. Dask sets this for its workers
+        # but not the main process.
+        - name: MALLOC_TRIM_THRESHOLD_
+          value: "65536"
